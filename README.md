@@ -55,7 +55,7 @@ Note: As the project maintainer, I manually review and approve all merges into t
 - [ ] Windows Standalone Release
 - [ ] Linux (Ubuntu/Debian) Support
 - [ ] Android Companion APP
-- [ ] Ifrastructure for AI implementation is already set up, refer dev logs.
+- [ ] Infrastructure for AI implementation is already set up, refer dev logs.
 
 ---
 
