@@ -35,6 +35,9 @@ LOGS = os.path.join(HUB, "logs")
 WORK = tempfile.mkdtemp(prefix="aethershell-smoke-")
 FAKE = os.path.join(WORK, "bin")
 failures = []
+# Logs can hold any character (a byte order mark, the QR code); never let
+# printing them end the test on a console with a narrow code page.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 def log(msg):
@@ -71,10 +74,14 @@ def our_processes():
     me = os.getpid()
     rows = []
     if WIN:
+        # Without PowerShell 7's module folders (inherited from the CI shell),
+        # which stop Windows PowerShell from loading Get-CimInstance.
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
              "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)`t$($_.Name)`t$($_.CommandLine)\" }"],
-            capture_output=True, text=True, errors="replace").stdout
+            capture_output=True, text=True, errors="replace", env=env, check=True).stdout
+        assert "python" in out.lower(), "the process list does not include this test"
         for line in out.splitlines():
             parts = line.split("\t", 2)
             if len(parts) != 3 or not parts[0].strip().isdigit():
@@ -140,6 +147,10 @@ for name in ("ngrok", "cloudflared"):
 for port in (8080, 8443, 5001):
     assert not port_busy(port), f"port {port} is busy before the test"
 log(f"stand-in tunnels in {FAKE}; checkout at {ROOT}")
+if not WIN:
+    t = time.time()
+    subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True)
+    log(f"(one ps call takes {time.time() - t:.2f}s on this machine)")
 
 
 class Launcher:
@@ -178,14 +189,17 @@ class Launcher:
         return False
 
     def ctrl_c(self):
+        if not check(f"{self.tag}: launcher still running when Ctrl+C is sent", self.p.poll() is None,
+                     f"exited with code {self.p.returncode}"):
+            return
         if WIN:
             # Attach a helper to the launcher's console and send Ctrl+C to it.
             helper = ("import ctypes, sys, time\n"
-                      "k = ctypes.windll.kernel32\n"
+                      "k = ctypes.WinDLL('kernel32', use_last_error=True)\n"
                       "k.FreeConsole()\n"
-                      "if not k.AttachConsole(int(sys.argv[1])): sys.exit('AttachConsole failed: %d' % k.GetLastError())\n"
+                      "if not k.AttachConsole(int(sys.argv[1])): sys.exit('AttachConsole failed: %d' % ctypes.get_last_error())\n"
                       "k.SetConsoleCtrlHandler(None, True)\n"
-                      "if not k.GenerateConsoleCtrlEvent(0, 0): sys.exit('GenerateConsoleCtrlEvent failed')\n"
+                      "if not k.GenerateConsoleCtrlEvent(0, 0): sys.exit('GenerateConsoleCtrlEvent failed: %d' % ctypes.get_last_error())\n"
                       "time.sleep(1)\n")
             r = subprocess.run([sys.executable, "-c", helper, str(self.p.pid)],
                                creationflags=subprocess.DETACHED_PROCESS, capture_output=True, text=True)

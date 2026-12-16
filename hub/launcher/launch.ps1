@@ -20,6 +20,16 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
+# PowerShell 7 puts its own module folders on PSModulePath. A Windows PowerShell
+# started from it (for example Start_Windows.bat run in a PowerShell 7 terminal)
+# inherits them and then cannot load its own modules, so keep only Windows
+# PowerShell's folders.
+$modulePaths = @("$PSHOME\Modules")
+foreach ($p in ("$env:PSModulePath" -split ';')) {
+    if ($p -and $p -notmatch '\\PowerShell\\' -and $modulePaths -notcontains $p) { $modulePaths += $p }
+}
+$env:PSModulePath = $modulePaths -join ';'
+
 $HubDir = Split-Path -Parent $PSScriptRoot
 $TunnelTimeout = 90
 if ($env:AETHERSHELL_TUNNEL_TIMEOUT) { $TunnelTimeout = [int]$env:AETHERSHELL_TUNNEL_TIMEOUT }
@@ -327,7 +337,9 @@ try {
         }
         $reqFile = Join-Path $HubDir 'requirements.txt'
         $stamp = Join-Path $Venv '.aethershell-requirements'
-        $reqHash = (Get-FileHash -Algorithm SHA256 $reqFile).Hash
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $reqHash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($reqFile))) -replace '-', '' }
+        finally { $sha.Dispose() }
         $oldHash = ''
         if (Test-Path $stamp) { $oldHash = (Get-Content $stamp -Raw).Trim() }
         if ($oldHash -ne $reqHash) {
@@ -382,6 +394,9 @@ try {
     $cfUrl = ''
     $workerUp = $false
     while ($true) {
+        # Note the time before looking, so a slow pass still gets one last look
+        # at the log after the deadline instead of failing on stale results.
+        $expired = (Get-Date) -ge $deadline
         if ($script:HubProc.HasExited) {
             Fail 'The hub stopped during startup.' "Its log: $HubLog" '' @(Get-Tail $HubLog)
         }
@@ -396,7 +411,7 @@ try {
 
         if ($ngrokHost -and $cfUrl -and $workerUp) { break }
 
-        if ((Get-Date) -ge $deadline) {
+        if ($expired) {
             $missing = @()
             if (-not $ngrokHost) { $missing += '- ngrok (the DS tunnel) did not report an address.'; $missing += '  Is the authtoken set? Run: ngrok config add-authtoken <your token>' }
             if (-not $cfUrl) { $missing += '- cloudflared (the iPhone tunnel) did not report an address.' }

@@ -60,14 +60,18 @@ mkdir -p "$LOG_DIR" || die "Cannot create the log directory $LOG_DIR"
 # --- Process helpers (only ever applied to processes this script started) ---
 alive() { kill -0 "$1" 2>/dev/null; }
 
-children_of() { ps -A -o pid= -o ppid= | awk -v p="$1" '$2 == p { print $1 }'; }
-
+# All processes below the given PID, from a single ps snapshot (ps can take a
+# while on a busy machine, so it is run once rather than once per process).
 descendants() {
-    local child
-    for child in $(children_of "$1"); do
-        descendants "$child"
-        echo "$child"
-    done
+    ps -A -o pid= -o ppid= | awk -v root="$1" '
+        { parent[$1] = $2 }
+        END {
+            for (p in parent) {
+                q = parent[p]; n = 0
+                while (q != root && (q in parent) && n++ < 64) q = parent[q]
+                if (q == root) print p
+            }
+        }'
 }
 
 command_of() { ps -o command= -p "$1" 2>/dev/null; }
@@ -105,12 +109,25 @@ record_pid() {
 # unrelated ngrok or cloudflared for one of ours.
 record_tunnels() {
     local pid cmd
-    for pid in $(descendants "$HUB_PID"); do
-        cmd="$(command_of "$pid")" || continue
+    while IFS="$TAB" read -r pid cmd; do
         case "$cmd" in
             *cloudflared*tunnel*--url*http://localhost:8443*|*ngrok*http*8080*--scheme*http*) record_pid "$pid" "$cmd" ;;
         esac
-    done
+    done <<EOF
+$(ps -A -o pid= -o ppid= -o command= | awk -v root="$HUB_PID" '
+    {
+        line = $0
+        sub(/^ *[0-9]+ +[0-9]+ /, "", line)
+        parent[$1] = $2; command[$1] = line
+    }
+    END {
+        for (p in parent) {
+            q = parent[p]; n = 0
+            while (q != root && (q in parent) && n++ < 64) q = parent[q]
+            if (q == root) printf "%s\t%s\n", p, command[p]
+        }
+    }')
+EOF
 }
 
 # Processes from an earlier run of this launcher that did not shut down (for
@@ -300,6 +317,11 @@ NGROK_HOST=""
 CF_URL=""
 WORKER_UP=""
 while :; do
+    # Note the time before looking, so a slow pass still gets one last look
+    # at the logs after the deadline instead of failing on stale results.
+    expired=""
+    [ "$(date +%s)" -ge "$deadline" ] && expired=yes
+
     alive "$HUB_PID" || die "The hub stopped during startup." "Its log: $HUB_LOG" "" "$(tail -n 15 "$HUB_LOG")"
     alive "$WORKER_PID" || die "The vision worker stopped during startup." "Its log: $WORKER_LOG" "" "$(tail -n 15 "$WORKER_LOG")"
 
@@ -310,7 +332,7 @@ while :; do
 
     [ -n "$NGROK_HOST" ] && [ -n "$CF_URL" ] && [ -n "$WORKER_UP" ] && break
 
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    if [ -n "$expired" ]; then
         missing=()
         [ -n "$NGROK_HOST" ] || missing+=("- ngrok (the DS tunnel) did not report an address." \
                                           "  Is the authtoken set? Run: ngrok config add-authtoken <your token>")
