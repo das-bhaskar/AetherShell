@@ -1,156 +1,92 @@
-cat <<EOF > .gitignore
-# --- AetherShell: Specific NDS/Python Rules ---
+# AetherShell .gitignore - organised by tier.
+# Patterns without a leading slash match at any depth.
+
+# ---------------------------------------------------------------------------
+# Secrets and per-user configuration - never commit these
+# ---------------------------------------------------------------------------
+.env
+config.txt
+settings.txt
+secrets/
+credentials.json
+*.p12
+*.cer
+*.mobileprovision
+
+# ---------------------------------------------------------------------------
+# Nintendo DS (devkitARM) build output
+# ---------------------------------------------------------------------------
 build/
 *.elf
 *.nds
 *.map
 *.lst
 *.ds.gba
-template.elf
-wifi01.elf
 
-dsenv/
-__pycache__/
-*.py[cod]
-.env
-
-.DS_Store
-Thumbs.db
-
-# --- Compiler & Build Prerequisites ---
+# Generic C / C++ objects, libraries and executables
 *.d
-*.slo
-*.lo
 *.o
 *.obj
-
-# --- Precompiled Headers & Linker Files ---
+*.slo
+*.lo
 *.gch
 *.pch
 *.ilk
 *.pdb
-
-# --- Compiled Libraries & Executables ---
 *.so
 *.dylib
 *.dll
 *.lai
 *.la
 *.a
-!nflib/lib/libnflib.a
 *.lib
 *.exe
 *.out
 *.app
-
-# --- Debug & Fortran Files ---
 *.mod
 *.smod
 *.dwo
 
-
-
-#Spring Boot
+# ---------------------------------------------------------------------------
+# Hub (Java / Spring Boot / Maven)
+# ---------------------------------------------------------------------------
+target/
 HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
-.vscode/
-
-# Ignore generated NDS frames (Updated for 'hub' subdirectory)
-hub/src/main/resources/static/output/*
-!hub/src/main/resources/static/output/.gitkeep
-
-# Also ignore the build target outputs
-hub/target/classes/static/output/*
-
-# Xcode
-*.xcworkspace
-*.xcuserdata
-*.xcuserstate
-*.moved-aside
-*.xcscmblueprint
-*.xcuserstate
-
-# Swift Package Manager
-.build/
-Packages/
-*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-
-# Derived data
-DerivedData/
-build/
-*.hmap
-*.ipa
-*.dSYM.zip
-*.dSYM
-
-# Caches
-*.xcuserdatad/ 
-*.idea/
-*.DS_Store
-
-# Logs
-*.log
-
-# --- SENSITIVE DATA (THE MOST IMPORTANT PART) ---
-.env
-config.txt
-settings.txt
-*.p12
-*.cer
-*.mobileprovision
-secrets/
-credentials.json
-
-# --- JAVA / SPRING BOOT ---
-target/
-!.mvn/wrapper/maven-wrapper.jar
 *.class
 *.jar
 *.war
 *.ear
 .mtj.tmp/
-.classpath
-.project
-.settings/
 bin/
 
-# --- PYTHON / FLASK ---
+# Rendered frames. When run from source the worker writes to hub/static/output/.
+# hub/src/main/resources/static/output/ is an older layout; it keeps its .gitkeep.
+/hub/static/
+hub/src/main/resources/static/output/*
+!hub/src/main/resources/static/output/.gitkeep
+
+# Release-mode staging directory, and locally installed tunnel binaries.
+# When these binaries are absent the hub runs ngrok / cloudflared from PATH.
+/hub/backend/
+/hub/ngrok
+/hub/cloudflared
+
+# Launcher output
+CONNECTION_INFO.txt
+Handshake.txt
+*.log
+
+# ---------------------------------------------------------------------------
+# Worker (Python)
+# ---------------------------------------------------------------------------
 __pycache__/
 *.py[cod]
 *$py.class
 .Python
+.venv
+venv/
 env/
-build/
+dsenv/
 develop-eggs/
 dist/
 downloads/
@@ -165,14 +101,21 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-.venv
-venv/
 pip-log.txt
 pip-delete-this-directory.txt
 
-# --- IOS / SWIFT (XCODE) ---
-build/
-DerivedData/
+# ---------------------------------------------------------------------------
+# iOS app (Xcode / Swift Package Manager)
+# ---------------------------------------------------------------------------
+DerivedData
+xcuserdata/
+*.xcuserdata
+*.xcuserdatad/
+*.xcuserstate
+*.xcworkspace
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
 *.pbxuser
 !default.pbxuser
 *.mode1v3
@@ -181,35 +124,34 @@ DerivedData/
 !default.mode2v3
 *.perspectivev3
 !default.perspectivev3
-xcuserdata/
-*.xccheckout
-*.moved-aside
-DerivedData
 *.hmap
 *.ipa
-*.xcuserstate
+*.dSYM
+*.dSYM.zip
+.build/
+Packages/
 
-# --- OS / IDE STUFF ---
-.DS_Store
-.idea/
+# ---------------------------------------------------------------------------
+# Editors, IDEs and operating systems
+# ---------------------------------------------------------------------------
+*.DS_Store
+Thumbs.db
+.idea
+*.idea/
 *.iml
+*.iws
+*.ipr
 *.vscode/
 *.swp
 *.swo
-
-# Log files
-*.log
-.hub_output.log
-
-# Connection data
-CONNECTION_INFO.txt
-Handshake.txt
-
-# Mac system files
-.DS_Store
-
-# User-specific config
-config.txt
-
-
-EOF
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/.nb-gradle/

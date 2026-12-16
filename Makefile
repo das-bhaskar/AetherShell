@@ -14,9 +14,9 @@ include $(DEVKITARM)/ds_rules
 # SOURCES is a list of directories containing source code
 # INCLUDES is a list of directories containing extra header files
 #---------------------------------------------------------------------------------
-TARGET		:=	$(shell basename $(CURDIR))
+TARGET		:=	aethershell
 BUILD		:=	build
-SOURCES		:=	gfx source data
+SOURCES		:=	source
 INCLUDES	:=	include build
 
 #---------------------------------------------------------------------------------
@@ -41,13 +41,13 @@ LIBS	:= -lnds9
 
 LIBS += -ldswifi9
 
-# -lfat: Required for reading the .env file from the SD card
+# -lfat: Required for reading config.txt from the SD card
 LIBS    += -lfat 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
 # include and lib
 #---------------------------------------------------------------------------------
-LIBDIRS := /opt/devkitpro/libnds /opt/devkitpro/libnds/lib
+LIBDIRS := $(LIBNDS)
 
 
 #---------------------------------------------------------------------------------
