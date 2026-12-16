@@ -37,7 +37,6 @@ Thumbs.db
 *.lai
 *.la
 *.a
-!nflib/lib/libnflib.a
 *.lib
 *.exe
 *.out
