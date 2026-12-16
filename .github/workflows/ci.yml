@@ -1,9 +1,19 @@
 name: AetherShell CI/CD
 
 on:
+  # Build on every pull request and on every push to main, so the required
+  # build-nds / build-hub checks report before a merge. A push of a v* tag
+  # builds and also publishes a release (see deploy-release below).
+  pull_request:
   push:
+    branches:
+      - main
     tags:
-      - "v*" # Trigger deployment only when you push a tag like v1.0
+      - "v*"
+
+# Read-only token by default; only deploy-release asks for more.
+permissions:
+  contents: read
 
 jobs:
   build-nds:
@@ -34,7 +44,7 @@ jobs:
       - name: Build Hub
         run: |
           cd hub
-          mvn clean package -DskipTests
+          ./mvnw -B clean package -DskipTests
       - name: Upload Hub Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -44,7 +54,10 @@ jobs:
   # THIS IS THE CD PART
   deploy-release:
     needs: [build-nds, build-hub]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
     steps:
       - name: Download NDS Artifact
         uses: actions/download-artifact@v4
