@@ -16,7 +16,7 @@ include $(DEVKITARM)/ds_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	$(shell basename $(CURDIR))
 BUILD		:=	build
-SOURCES		:=	gfx source data
+SOURCES		:=	source
 INCLUDES	:=	include build
 
 #---------------------------------------------------------------------------------
@@ -41,13 +41,13 @@ LIBS	:= -lnds9
 
 LIBS += -ldswifi9
 
-# -lfat: Required for reading the .env file from the SD card
+# -lfat: Required for reading config.txt from the SD card
 LIBS    += -lfat 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
 # include and lib
 #---------------------------------------------------------------------------------
-LIBDIRS := /opt/devkitpro/libnds /opt/devkitpro/libnds/lib
+LIBDIRS := $(LIBNDS)
 
 
 #---------------------------------------------------------------------------------
