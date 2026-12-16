@@ -84,8 +84,9 @@ public class DsController {
                 BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
                 String line;
 
-                // Matches http or https for Cloudflare and Ngrok
-                Pattern pattern = Pattern.compile("http(s)?://[a-zA-Z0-9.-]+\\.(trycloudflare\\.com|ngrok-free\\.app)");
+                // Matches http or https for Cloudflare and Ngrok.
+                // ngrok free-plan dev domains use ngrok-free.app or (newer accounts) ngrok-free.dev.
+                Pattern pattern = Pattern.compile("http(s)?://[a-zA-Z0-9.-]+\\.(trycloudflare\\.com|ngrok-free\\.(?:app|dev))");
 
                 while ((line = reader.readLine()) != null) {
                     Matcher matcher = pattern.matcher(line);

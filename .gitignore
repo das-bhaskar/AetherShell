@@ -73,6 +73,8 @@ hub/src/main/resources/static/output/*
 
 # Launcher output
 CONNECTION_INFO.txt
+# Launcher logs and PID file (source mode; release mode keeps them in backend/logs/)
+/hub/logs/
 Handshake.txt
 *.log
 

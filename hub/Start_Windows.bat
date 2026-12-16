@@ -1,17 +1,11 @@
 @echo off
-cls
+rem Starts AetherShell on Windows. The work is done by launcher\launch.ps1.
 title AetherShell Hub
-
-echo ------------------------------------------------
-echo         AETHERSHELL HUB IS INITIALIZING
-echo ------------------------------------------------
-
-:: 2>nul hides the "Restricted Method" and "Unsafe" JVM warnings
-java -jar hub.jar 2>nul
-
-:: If the app crashes, this keeps the window open so they can tell you why
-if %errorlevel% neq 0 (
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0launcher\launch.ps1" %*
+set "AETHERSHELL_RC=%errorlevel%"
+if not "%AETHERSHELL_RC%"=="0" (
     echo.
-    echo [ERROR] Hub stopped unexpectedly.
+    echo AetherShell stopped. The message above says why.
     pause
 )
+exit /b %AETHERSHELL_RC%
