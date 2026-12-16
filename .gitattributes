@@ -1,0 +1,6 @@
+# Launchers must keep their line endings on every platform: a shell script with
+# CRLF endings fails on macOS and Linux, and cmd.exe expects CRLF in .bat files.
+*.sh       text eol=lf
+*.command  text eol=lf
+*.bat      text eol=crlf
+*.ps1      text eol=crlf

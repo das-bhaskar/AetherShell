@@ -1,14 +1,9 @@
 #!/bin/bash
-# Get the directory of the script
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$DIR"
-
-clear
-echo "------------------------------------------------"
-echo "        AETHERSHELL HUB IS INITIALIZING         "
-echo "------------------------------------------------"
-# 2>/dev/null hides the JVM warnings
-java -jar hub.jar 2>/dev/null
-
-# Keep terminal open if the process ends
-read -p "Press enter to close..."
+# Starts AetherShell on Linux. The work is done by launcher/launch.sh.
+/bin/bash "$(dirname "${BASH_SOURCE[0]}")/launcher/launch.sh" "$@"
+rc=$?
+# Keep the window open when started from a file manager, so any error stays readable.
+if [ -t 0 ]; then
+    read -r -p "Press Enter to close..." _
+fi
+exit "$rc"
