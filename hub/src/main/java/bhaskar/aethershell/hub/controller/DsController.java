@@ -1,58 +1,58 @@
 package bhaskar.aethershell.hub.controller;
 
 import bhaskar.aethershell.hub.service.PythonBridgeService;
-import org.springframework.beans.factory.annotation.Autowired;
+import bhaskar.aethershell.hub.service.SessionStore;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.File;
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.List;
+import java.util.Collections;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/session")
 public class DsController {
 
-    @Autowired
-    private PythonBridgeService pythonBridge;
+    private final PythonBridgeService pythonBridge;
+    private final SessionStore sessions;
 
-    private final ConcurrentHashMap<String, List<String>> activeSessions = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Map<String, Object>> sessionResults = new ConcurrentHashMap<>();
-    private volatile String currentSessionId = null;
+    public DsController(PythonBridgeService pythonBridge, SessionStore sessions) {
+        this.pythonBridge = pythonBridge;
+        this.sessions = sessions;
+    }
 
     @GetMapping("/latest")
     public String getLatestSession() {
-        return (currentSessionId != null) ? currentSessionId : "NONE";
+        String id = sessions.currentSessionId();
+        return (id != null) ? id : "NONE";
     }
 
     @GetMapping("/new")
     public String startSession() {
         clearOutputFolder();
-        currentSessionId = UUID.randomUUID().toString().substring(0, 8);
-        activeSessions.put(currentSessionId, new ArrayList<>());
-        System.out.println("\n[SESSION] New: " + currentSessionId);
-        return currentSessionId;
+        String id = sessions.startSession();
+        System.out.println("\n[SESSION] New: " + id);
+        return id;
     }
 
     @PostMapping("/frame")
     public String receiveFrame(@RequestBody String coordinateString) {
-        if (currentSessionId == null) return "Error: No Session";
-        activeSessions.get(currentSessionId).add(coordinateString.trim());
+        if (sessions.addFrame(coordinateString.trim()) == null) return "Error: No Session";
         return "Stored";
     }
 
     @GetMapping("/done")
     public Map<String, Object> finalizeSession() {
-        if (currentSessionId == null) return Collections.singletonMap("error", "No session");
-        List<String> allFrames = activeSessions.get(currentSessionId);
-        Map<String, Object> result = pythonBridge.callPythonWorker(currentSessionId, allFrames);
-        if (result != null) sessionResults.put(currentSessionId, result);
+        SessionStore.Snapshot session = sessions.currentSnapshot();
+        if (session == null) return Collections.singletonMap("error", "No session");
+        Map<String, Object> result = pythonBridge.callPythonWorker(session.id(), session.frames());
+        if (result != null) sessions.putResult(session.id(), result);
         return result;
     }
 
     @GetMapping("/results/{id}")
     public Map<String, Object> getResults(@PathVariable String id) {
-        return sessionResults.getOrDefault(id, Collections.singletonMap("status", "processing"));
+        Map<String, Object> result = sessions.getResult(id);
+        return (result != null) ? result : Collections.singletonMap("status", "processing");
     }
 
     private void clearOutputFolder() {
