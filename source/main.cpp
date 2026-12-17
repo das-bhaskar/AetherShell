@@ -33,10 +33,14 @@ void setupScreens()
         canvasMemory[i] = COLOR_WHITE;
 }
 
+// The area the brush can draw in: a 5x5 brush centred here stays on screen.
+bool onCanvas(int x, int y)
+{
+    return x >= 3 && y >= 3 && x <= 252 && y <= 188;
+}
+
 void drawThickBrush(int x, int y)
 {
-    if (x < 3 || y < 3 || x > 252 || y > 188)
-        return;
     for (int i = -2; i <= 2; i++)
     {
         for (int j = -2; j <= 2; j++)
@@ -74,15 +78,22 @@ int main(void)
         {
             touchPosition touch;
             touchRead(&touch);
-            drawThickBrush(touch.px, touch.py);
-            isDrawing = true;
 
-            // Only record the point if it's different from the last one to save data
-            if (currentFramePath.empty() ||
-                currentFramePath.back().x != (uint8_t)touch.px ||
-                currentFramePath.back().y != (uint8_t)touch.py)
+            // Only points that are drawn are recorded, so the hub renders
+            // exactly what is on the screen. A stroke starts with its first
+            // drawn point, so a touch that only grazes the edge adds nothing.
+            if (onCanvas(touch.px, touch.py))
             {
-                currentFramePath.push_back({(uint8_t)touch.px, (uint8_t)touch.py});
+                drawThickBrush(touch.px, touch.py);
+                isDrawing = true;
+
+                // Only record the point if it's different from the last one to save data
+                if (currentFramePath.empty() ||
+                    currentFramePath.back().x != (uint8_t)touch.px ||
+                    currentFramePath.back().y != (uint8_t)touch.py)
+                {
+                    currentFramePath.push_back({(uint8_t)touch.px, (uint8_t)touch.py});
+                }
             }
         }
 
