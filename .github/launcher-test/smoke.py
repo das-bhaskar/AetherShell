@@ -60,9 +60,10 @@ def port_busy(port):
         s.close()
 
 
-def request(port, method, path, body=None):
+def request(port, method, path, body=None, key=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
-    c.request(method, path, body=body)
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    c.request(method, path, body=body, headers=headers)
     r = c.getresponse()
     data = r.read()
     c.close()
@@ -238,25 +239,36 @@ if online:
     with open(info_path, encoding="utf-8-sig") as f:
         info = f.read().replace("\r\n", "\n")
     qr_rows = [l for l in info.splitlines() if "█" in l]
-    check("first-run: CONNECTION_INFO.txt has the DS settings, iPhone URL, ID and QR code",
-          "SERVER_HOST=fakeabc123.ngrok-free.app\nSERVER_PORT=80\n" in info
-          and "press SELECT and type: fakeabc123\n" in info
+    key_path = os.path.join(HUB, "aethershell-key.txt")
+    key = open(key_path, encoding="utf-8").read().strip() if os.path.exists(key_path) else ""
+    check("first-run: the hub created its key", bool(re.fullmatch(r"[a-z0-9]{12}", key)), key_path)
+    check("first-run: CONNECTION_INFO.txt has the DS settings, key, iPhone URL, ID and QR code",
+          bool(key) and f"SERVER_HOST=fakeabc123.ngrok-free.app\nSERVER_PORT=80\nSERVER_KEY={key}\n" in info
+          and f"press SELECT and type: fakeabc123\nThen the key: {key}\n" in info
           and "URL: https://fake-quiet-test-words.trycloudflare.com" in info
-          and "ID:  fake-quiet-test-words" in info and len(qr_rows) >= 20, f"{len(qr_rows)} QR rows")
+          and "ID:  fake-quiet-test-words" in info and f"Key: {key} " in info
+          and len(qr_rows) >= 20, f"{len(qr_rows)} QR rows")
 
-    status, _, sid = request(8080, "GET", "/session/new")
+    refused = [request(port, method, path)[0] for port in (8080, 8443)
+               for method, path in (("GET", "/session/latest"), ("POST", "/session/new"), ("GET", "/output/x.png"))]
+    wrong = request(8443, "GET", "/session/latest", key="wrongkey1234")[0]
+    old_get = request(8080, "GET", "/session/new", key=key)[0]
+    check("first-run: requests without the right key are refused, and GET /session/new is not allowed",
+          refused == [401] * 6 and wrong == 401 and old_get == 405, f"{refused} {wrong} {old_get}")
+
+    status, _, sid = request(8080, "POST", "/session/new", key=key)
     sid = sid.decode()
-    stored = [request(8080, "POST", "/session/frame", body)[2] for body in
+    stored = [request(8080, "POST", "/session/frame", body, key=key)[2] for body in
               (b"10,10;20,15;30,20;255,255", b"40,40;60,60;80,70;255,255")]
-    status, _, done = request(8080, "GET", "/session/done")
+    status, _, done = request(8080, "POST", "/session/done", key=key)
     result = json.loads(done)
-    check("first-run: GET /session/done returns the result",
+    check("first-run: POST /session/done returns the result",
           bool(re.fullmatch(r"[a-f0-9]{8}", sid)) and stored == [b"Stored", b"Stored"] and status == 200
           and result.get("status") == "success" and result.get("ai_description") == "AI Offline",
           done.decode()[:100])
-    _, _, again = request(8443, "GET", f"/session/results/{sid}")
+    _, _, again = request(8443, "GET", f"/session/results/{sid}", key=key)
     image = result["images"][0] if result.get("images") else ""
-    status, ctype, png = request(8443, "GET", f"/output/{image}")
+    status, ctype, png = request(8443, "GET", f"/output/{image}", key=key)
     check("first-run: results and rendered image are served on the iOS port",
           again == done and status == 200 and ctype == "image/png" and png[:8] == b"\x89PNG\r\n\x1a\n",
           f"{image} -> {status} {ctype}")

@@ -36,7 +36,8 @@ public class DsController {
         return (id != null) ? id : "NONE";
     }
 
-    @GetMapping("/new")
+    // POST, because it deletes the previous session's images.
+    @PostMapping("/new")
     public String startSession() {
         clearOutputFolder();
         String id = sessions.startSession();
@@ -102,7 +103,8 @@ public class DsController {
         return ResponseEntity.status(status).body(body);
     }
 
-    @GetMapping("/done")
+    // POST, because it renders the session and asks Gemini to describe it.
+    @PostMapping("/done")
     public ResponseEntity<Map<String, Object>> finalizeSession() {
         SessionStore.Snapshot session = sessions.currentSnapshot();
         if (session == null) return error(HttpStatus.CONFLICT, "No session");

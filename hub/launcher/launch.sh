@@ -314,6 +314,7 @@ record_pid "$HUB_PID" "$JAR"
 step "4/4" "Establishing tunnels (up to ${TUNNEL_TIMEOUT}s)..."
 deadline=$(( $(date +%s) + TUNNEL_TIMEOUT ))
 NGROK_HOST=""
+HUB_KEY=""
 CF_URL=""
 WORKER_UP=""
 HUB_UP=""
@@ -327,6 +328,7 @@ while :; do
     alive "$WORKER_PID" || die "The vision worker stopped during startup." "Its log: $WORKER_LOG" "" "$(tail -n 15 "$WORKER_LOG")"
 
     [ -n "$NGROK_HOST" ] || NGROK_HOST="$(grep -oE '^SERVER_HOST=[A-Za-z0-9.-]+\.ngrok-free\.(app|dev)' "$HUB_LOG" | head -1 | cut -d= -f2)"
+    [ -n "$HUB_KEY" ] || HUB_KEY="$(grep -oE '^SERVER_KEY=[a-z0-9]+' "$HUB_LOG" | head -1 | cut -d= -f2)"
     [ -n "$CF_URL" ] || CF_URL="$(grep -oE 'https://[A-Za-z0-9-]+\.trycloudflare\.com' "$HUB_LOG" | head -1)"
     [ -n "$WORKER_UP" ] || { port_in_use 5001 && WORKER_UP=yes; }
     # The hub reports the tunnel addresses before its web server is
@@ -334,12 +336,13 @@ while :; do
     [ -n "$HUB_UP" ] || { port_in_use 8080 && port_in_use 8443 && HUB_UP=yes; }
     record_tunnels
 
-    [ -n "$NGROK_HOST" ] && [ -n "$CF_URL" ] && [ -n "$WORKER_UP" ] && [ -n "$HUB_UP" ] && break
+    [ -n "$NGROK_HOST" ] && [ -n "$HUB_KEY" ] && [ -n "$CF_URL" ] && [ -n "$WORKER_UP" ] && [ -n "$HUB_UP" ] && break
 
     if [ -n "$expired" ]; then
         missing=()
         [ -n "$NGROK_HOST" ] || missing+=("- ngrok (the DS tunnel) did not report an address." \
                                           "  Is the authtoken set? Run: ngrok config add-authtoken <your token>")
+        [ -n "$HUB_KEY" ] || missing+=("- The hub did not print its key. Its log: $HUB_LOG")
         [ -n "$CF_URL" ] || missing+=("- cloudflared (the iPhone tunnel) did not report an address.")
         [ -n "$WORKER_UP" ] || missing+=("- The vision worker is not listening on port 5001. Its log: $WORKER_LOG")
         [ -n "$HUB_UP" ] || missing+=("- The hub is not listening on ports 8080 and 8443. Its log: $HUB_LOG")
@@ -359,13 +362,15 @@ done
     say "--- [ NDS CONFIGURATION ] ---"
     say "Paste these lines into config.txt on the SD card:"
     say "-------------------------------------------------"
-    sed -n '/^SERVER_HOST=/,/^SERVER_PORT=/p' "$HUB_LOG" | head -3
+    sed -n '/^SERVER_HOST=/,/^SERVER_KEY=/p' "$HUB_LOG" | head -3
     say "-------------------------------------------------"
     say "Or, on the DS, press SELECT and type: ${NGROK_HOST%%.*}"
+    say "Then the key: $HUB_KEY"
     say ""
     say "--- [ IPHONE / IPAD LINK ] ---"
     say "URL: $CF_URL"
     say "ID:  $(printf '%s' "$CF_URL" | sed -e 's|^https://||' -e 's|\.trycloudflare\.com$||')"
+    say "Key: $HUB_KEY (the QR code holds the ID and the key)"
     say ""
     say "--- [ QR CODE ] ---"
     sed -n '/\[ SCAN FOR IPHONE \]/,/^ *ID:/p' "$HUB_LOG" | sed '1d;$d'

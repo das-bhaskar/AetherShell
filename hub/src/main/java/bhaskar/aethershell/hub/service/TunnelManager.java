@@ -5,6 +5,7 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import bhaskar.aethershell.hub.config.HubKey;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,14 +35,17 @@ public class TunnelManager {
 
     private final List<Process> processes = new ArrayList<>();
     private final boolean enabled;
+    private final HubKey key;
     private boolean stopped = false;
 
     /**
      * @param enabled {@code aethershell.tunnels.enabled}; the tests set it to false
      *                so that starting the application never opens public tunnels.
+     * @param key     printed for the DS, and put in the iPhone's QR code
      */
-    public TunnelManager(@Value("${aethershell.tunnels.enabled:true}") boolean enabled) {
+    public TunnelManager(@Value("${aethershell.tunnels.enabled:true}") boolean enabled, HubKey key) {
         this.enabled = enabled;
+        this.key = key;
     }
 
     @PostConstruct
@@ -149,12 +153,14 @@ public class TunnelManager {
         try {
             // Extraction logic for iPhone scan
             String id = url.replace("https://", "").replace(".trycloudflare.com", "");
+            // The iOS app reads the tunnel ID and the key from "<id>#<key>".
+            String code = id + "#" + key.value();
             Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
             hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
             hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.L);
             hints.put(EncodeHintType.MARGIN, 1);
 
-            BitMatrix matrix = new MultiFormatWriter().encode(id, BarcodeFormat.QR_CODE, 0, 0, hints);
+            BitMatrix matrix = new MultiFormatWriter().encode(code, BarcodeFormat.QR_CODE, 0, 0, hints);
 
             System.out.println("\n[ SCAN FOR IPHONE ]");
             for (int y = 0; y < matrix.getHeight(); y++) {
@@ -165,6 +171,7 @@ public class TunnelManager {
                 System.out.println(sb.toString());
             }
             System.out.println("    ID: " + id);
+            System.out.println("    KEY: " + key.value());
             System.out.println("    URL: " + url);
         } catch (Exception e) {
             System.err.println("QR Print Error: " + e.getMessage());
@@ -177,7 +184,9 @@ public class TunnelManager {
         System.out.println("--------------------------------");
         System.out.println("SERVER_HOST=" + cleanUrl);
         System.out.println("SERVER_PORT=80");
+        System.out.println("SERVER_KEY=" + key.value());
         System.out.println("--------------------------------");
         System.out.println("Or, on the DS, press SELECT and type: " + cleanUrl.split("\\.", 2)[0]);
+        System.out.println("Then the key: " + key.value());
     }
 }

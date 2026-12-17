@@ -391,6 +391,7 @@ try {
     Step '4/4' "Establishing tunnels (up to ${TunnelTimeout}s)..."
     $deadline = (Get-Date).AddSeconds($TunnelTimeout)
     $ngrokHost = ''
+    $hubKey = ''
     $cfUrl = ''
     $workerUp = $false
     $hubUp = $false
@@ -406,6 +407,7 @@ try {
         }
         $text = Read-Shared $HubLog
         if (-not $ngrokHost -and $text -match '(?m)^SERVER_HOST=([A-Za-z0-9.-]+\.ngrok-free\.(app|dev))') { $ngrokHost = $Matches[1] }
+        if (-not $hubKey -and $text -match '(?m)^SERVER_KEY=([a-z0-9]+)') { $hubKey = $Matches[1] }
         if (-not $cfUrl -and $text -match 'https://[A-Za-z0-9-]+\.trycloudflare\.com') { $cfUrl = $Matches[0] }
         if (-not $workerUp) { $workerUp = Test-PortInUse 5001 }
         # The hub reports the tunnel addresses before its web server is
@@ -413,11 +415,12 @@ try {
         if (-not $hubUp) { $hubUp = (Test-PortInUse 8080) -and (Test-PortInUse 8443) }
         Register-Tunnels
 
-        if ($ngrokHost -and $cfUrl -and $workerUp -and $hubUp) { break }
+        if ($ngrokHost -and $hubKey -and $cfUrl -and $workerUp -and $hubUp) { break }
 
         if ($expired) {
             $missing = @()
             if (-not $ngrokHost) { $missing += '- ngrok (the DS tunnel) did not report an address.'; $missing += '  Is the authtoken set? Run: ngrok config add-authtoken <your token>' }
+            if (-not $hubKey) { $missing += "- The hub did not print its key. Its log: $HubLog" }
             if (-not $cfUrl) { $missing += '- cloudflared (the iPhone tunnel) did not report an address.' }
             if (-not $workerUp) { $missing += "- The vision worker is not listening on port 5001. Its log: $WorkerLog" }
             if (-not $hubUp) { $missing += "- The hub is not listening on ports 8080 and 8443. Its log: $HubLog" }
@@ -434,7 +437,7 @@ try {
     foreach ($l in $lines) {
         if ($l -match '^SERVER_HOST=') { $inDs = $true }
         if ($inDs) { $dsBlock += $l }
-        if ($inDs -and $l -match '^SERVER_PORT=') { break }
+        if ($inDs -and $l -match '^SERVER_KEY=') { break }
     }
     $qrBlock = @()
     $inQr = $false
@@ -457,10 +460,12 @@ try {
     ) + $dsBlock + @(
         '-------------------------------------------------'
         "Or, on the DS, press SELECT and type: $($ngrokHost.Split('.')[0])"
+        "Then the key: $hubKey"
         ''
         '--- [ IPHONE / IPAD LINK ] ---'
         "URL: $cfUrl"
         "ID:  $cfId"
+        "Key: $hubKey (the QR code holds the ID and the key)"
         ''
         '--- [ QR CODE ] ---'
     ) + $qrBlock + @(
