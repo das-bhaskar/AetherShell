@@ -46,7 +46,7 @@ jobs:
       - name: Build Hub
         run: |
           cd hub
-          ./mvnw -B clean package -DskipTests
+          ./mvnw -B clean package
       - name: Upload Hub Artifact
         uses: actions/upload-artifact@v7
         with:

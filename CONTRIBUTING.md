@@ -23,12 +23,12 @@ Issues labelled `good first issue` are small and self-contained. Comment on an i
 | Part | Build | Test |
 |---|---|---|
 | DS app | `make` in the repository root | On a DSi. Emulators do not provide the Wi-Fi the app needs. |
-| Hub | `cd hub && ./mvnw -B package -DskipTests` | `cd hub && ./mvnw -B test '-Dtest=!AetherShellHubApplicationTests'`, then a full session with the launcher |
+| Hub | `cd hub && ./mvnw -B package -DskipTests` | `cd hub && ./mvnw -B test`, then a full session with the launcher |
 | Worker | Installed and started by the launcher | `cd hub && venv/bin/python -m unittest discover -s tests`, then a full session; the result JSON and PNGs in `hub/static/output/` |
 | iOS app | Xcode, `iAetherShell/iAetherShell.xcodeproj` | On an iPhone or iPad; the AR view needs a camera |
 | Launchers | Nothing to build | `python .github/launcher-test/smoke.py` |
 
-Do not run `./mvnw test` without that filter on a machine where ngrok or cloudflared is installed. `AetherShellHubApplicationTests` starts the full application, which opens real public tunnels (#116). The other hub tests start no tunnels, and the worker tests never call Gemini.
+The hub tests never open tunnels: `hub/src/test/resources/config/application.properties` sets `aethershell.tunnels.enabled=false` for every test, including `AetherShellHubApplicationTests`, which starts the full application. The worker tests never call Gemini.
 
 The launcher smoke test replaces ngrok and cloudflared with stand-in programs, so it opens no tunnels. It needs ports 8080, 8443 and 5001 to be free.
 

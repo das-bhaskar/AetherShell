@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -128,7 +129,7 @@ class DsControllerTest {
         String done = mvc.perform(get("/session/done")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("success"))
                 .andReturn().getResponse().getContentAsString();
-        mvc.perform(get("/session/results/" + id)).andExpect(status().isOk()).andExpect(content().json(done, true));
+        mvc.perform(get("/session/results/" + id)).andExpect(status().isOk()).andExpect(content().json(done, JsonCompareMode.STRICT));
     }
 
     @Test
@@ -148,7 +149,7 @@ class DsControllerTest {
     @Test
     void anUnfinishedSessionIsStillReportedAsProcessing() throws Exception {
         String id = sessions.startSession();
-        mvc.perform(get("/session/results/" + id)).andExpect(content().json("{\"status\":\"processing\"}", true));
+        mvc.perform(get("/session/results/" + id)).andExpect(content().json("{\"status\":\"processing\"}", JsonCompareMode.STRICT));
     }
 
     private ResultActions postFrame(String body) throws Exception {
