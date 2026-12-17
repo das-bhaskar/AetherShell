@@ -48,27 +48,48 @@ static int statusFrames = 0; // frames left to show the status; 0 = until replac
 // Screens
 // ---------------------------------------------------------------------------
 
-static void setupScreens()
+static void setupTopScreen()
 {
     // Force Main Engine (Console) to Top, Sub Engine (Drawing) to Bottom
     lcdMainOnTop();
 
-    // 1. Setup Top Screen (Main Engine)
     videoSetMode(MODE_0_2D);
     vramSetBankA(VRAM_A_MAIN_BG);
     topScreen = consoleInit(NULL, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, true, true);
-
-    // 2. Setup Bottom Screen (Sub Engine) for 16-bit Bitmap
-    videoSetModeSub(MODE_5_2D);
-    vramSetBankC(VRAM_C_SUB_BG);
-    int bgId = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
-    canvasMemory = (u16 *)bgGetGfxPtr(bgId);
 }
 
 static void clearCanvas()
 {
     for (int i = 0; i < 256 * 192; i++)
         canvasMemory[i] = COLOR_WHITE;
+}
+
+static void drawThickBrush(int x, int y);
+
+// The bottom screen shows either the drawing canvas or the keyboard. Both use
+// background 3 of the sub engine and the same VRAM, so only one exists at a
+// time. The sub engine's mode is set before bgInitSub, which configures the
+// layer for the mode it finds.
+static void showCanvas()
+{
+    videoSetModeSub(MODE_5_2D);
+    vramSetBankC(VRAM_C_SUB_BG);
+    int bgId = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
+    canvasMemory = (u16 *)bgGetGfxPtr(bgId);
+
+    // The keyboard's graphics overwrote the canvas: draw the frame again.
+    clearCanvas();
+    for (const Point &p : currentFramePath)
+        if (p.x != PEN_LIFT.x || p.y != PEN_LIFT.y)
+            drawThickBrush(p.x, p.y);
+}
+
+static void showKeyboard()
+{
+    videoSetModeSub(MODE_0_2D);
+    vramSetBankC(VRAM_C_SUB_BG);
+    keyboardDemoInit();
+    keyboardShow();
 }
 
 // The area the brush can draw in: a 5x5 brush centred here stays on screen.
@@ -177,7 +198,7 @@ static void drawScreen()
     printLine(9, "  (A)     Send frame and clear");
     printLine(10, "  (X)     Finish and animate");
     printLine(11, "  (START) Reconnect Wi-Fi");
-    printLine(12, "  -------------------------");
+    printLine(12, "  (SELECT) Change server");
     drawStatus();
 }
 
@@ -187,6 +208,171 @@ static void halt(const std::string &text)
     setStatus(text);
     while (1)
         swiWaitForVBlank();
+}
+
+// ---------------------------------------------------------------------------
+// The hub's address
+// ---------------------------------------------------------------------------
+
+// The suffix that a short code is completed with: the saved host from its first
+// dot, such as ".ngrok-free.app". Empty if there is no saved host.
+static std::string hostSuffix()
+{
+    size_t dot = config.host.find('.');
+    return dot == std::string::npos ? "" : config.host.substr(dot);
+}
+
+// Turns what was typed into a hostname: a short code gets the saved suffix,
+// anything with a dot is used as it is. Returns "" with `error` set if the
+// result is not a hostname.
+static std::string completeHost(const std::string &typed, std::string &error)
+{
+    std::string host = typed;
+    if (typed.find('.') == std::string::npos)
+    {
+        if (hostSuffix().empty())
+        {
+            error = "Type the full address, such as abcd-1234.ngrok-free.app.";
+            return "";
+        }
+        host += hostSuffix();
+    }
+    if (!isHostname(host))
+    {
+        error = "That is not a valid address.";
+        return "";
+    }
+    return host;
+}
+
+static void showEntry(const std::string &typed, const std::string &problem, bool canCancel)
+{
+    std::string text = "Type the hub's address";
+    if (!hostSuffix().empty())
+        text += ", or only the part before " + hostSuffix();
+    text += ". Then press Enter or A.";
+    if (canCancel)
+        text += " B: cancel.";
+    // At most two lines of what was typed fit with the rest; show its end.
+    std::string shown = typed.size() > 56 ? "..." + typed.substr(typed.size() - 53) : typed;
+    text += "\n>" + shown + "_";
+    if (!problem.empty())
+        text += "\n" + problem;
+    setStatus(text);
+}
+
+// Shows the keyboard until an address is entered. Returns false if cancelled,
+// which `canCancel` allows.
+static bool typeHost(std::string &host, bool canCancel)
+{
+    showKeyboard();
+    std::string typed;
+    std::string problem;
+    showEntry(typed, problem, canCancel);
+    bool entered = false;
+    while (1)
+    {
+        swiWaitForVBlank();
+        scanKeys();
+        int key = keyboardUpdate();
+        u32 down = keysDown();
+
+        if (key == DVK_ENTER || (down & KEY_A))
+        {
+            host = completeHost(typed, problem);
+            if (!host.empty())
+            {
+                entered = true;
+                break;
+            }
+        }
+        else if ((down & KEY_B) && canCancel)
+        {
+            break;
+        }
+        else if (key == DVK_BACKSPACE)
+        {
+            if (!typed.empty())
+                typed.pop_back();
+            problem.clear();
+        }
+        else if (key > 0 && typed.size() < 253)
+        {
+            // Hostnames are letters, digits, dashes and dots; case does not matter.
+            char c = (char)key;
+            if (c >= 'A' && c <= 'Z')
+                c = c - 'A' + 'a';
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.')
+            {
+                typed += c;
+                problem.clear();
+            }
+            else
+            {
+                continue;
+            }
+        }
+        else
+        {
+            continue;
+        }
+        showEntry(typed, problem, canCancel);
+    }
+    keyboardHide();
+    showCanvas();
+    return entered;
+}
+
+// Uses `host` from now on and saves it to config.txt. Returns false, after
+// showing why, if it could not be saved.
+static bool useHost(const std::string &host)
+{
+    bool changed = host != config.host;
+    config.host = host;
+    drawServer();
+    if (changed)
+    {
+        // A different hub knows nothing of the session on the old one.
+        sessionId.clear();
+        framesSent = 0;
+        drawSession();
+    }
+    std::string error;
+    if (!saveConfig(config, error))
+    {
+        setStatus(error);
+        return false;
+    }
+    setStatus("Saved " + host + " to config.txt.", NOTICE_FRAMES);
+    return true;
+}
+
+// At start: confirm the saved address, or type a new one. Returns the reason
+// a typed address could not be saved, or "".
+static std::string chooseHost(bool configOk, const std::string &configError)
+{
+    while (1)
+    {
+        if (configOk)
+            setStatus("Press A to use this server, or X to type a new address. SELECT changes it later.");
+        else
+            setStatus(configError + "\nPress X to type the hub's address.");
+
+        while (1)
+        {
+            swiWaitForVBlank();
+            scanKeys();
+            u32 down = keysDown();
+            if ((down & KEY_A) && configOk)
+                return "";
+            if (down & KEY_X)
+                break;
+        }
+
+        std::string host;
+        if (typeHost(host, true))
+            return useHost(host) ? "" : statusText;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -450,18 +636,21 @@ static void finishSession()
 
 int main(void)
 {
-    setupScreens();
-    clearCanvas();
+    setupTopScreen();
+    showCanvas();
     drawScreen();
 
     std::string error;
-    if (!loadConfig(config, error))
-        halt(error + "\nFix config.txt on the SD card, then restart the app.");
+    bool configOk = loadConfig(config, error);
     drawServer();
+    std::string saveProblem = chooseHost(configOk, error);
 
     if (!initWifi())
         halt("The Wi-Fi hardware could not be started. Restart the console and try again.");
     connectToWifi();
+    // Connecting replaced the message; a failed save must not go unnoticed.
+    if (!saveProblem.empty())
+        setStatus(saveProblem + "\n" + statusText);
 
     bool wifiShown = wifiConnected();
     int frame = 0;
@@ -528,6 +717,21 @@ int main(void)
         {
             connectToWifi();
             wifiShown = wifiConnected();
+        }
+        else if (kDown & KEY_SELECT)
+        {
+            // End the stroke in progress, so the next one is not joined to it.
+            if (isDrawing)
+            {
+                currentFramePath.push_back(PEN_LIFT);
+                isDrawing = false;
+                drawPoints();
+            }
+            std::string host;
+            if (typeHost(host, true))
+                useHost(host);
+            else
+                setStatus("The server was not changed.", NOTICE_FRAMES);
         }
         else if (kDown & KEY_Y)
         {
