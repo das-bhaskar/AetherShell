@@ -1,0 +1,3 @@
+# Needed only to build the worker as one executable (vision_engine.spec);
+# running the worker from source needs only requirements.txt.
+pyinstaller>=6.22,<7
