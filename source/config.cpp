@@ -47,6 +47,16 @@ bool isHostname(const std::string &host)
     return true;
 }
 
+bool isHubKey(const std::string &key)
+{
+    if (key.size() < 8 || key.size() > 64)
+        return false;
+    for (char c : key)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')))
+            return false;
+    return true;
+}
+
 // The key of a "KEY=value" line, without surrounding spaces, or "" if the line has
 // no "=". Points `value` at the value, also without surrounding spaces.
 static std::string splitLine(char *line, char **value)
@@ -127,7 +137,7 @@ bool loadConfig(AppConfig &config, std::string &error)
                 ;
             char *value;
             std::string key = splitLine(buffer, &value);
-            if (key == "SERVER_HOST" || key == "SERVER_PORT")
+            if (key == "SERVER_HOST" || key == "SERVER_PORT" || key == "SERVER_KEY")
                 problem("The " + key + " line in config.txt is too long.");
             continue;
         }
@@ -155,6 +165,18 @@ bool loadConfig(AppConfig &config, std::string &error)
             {
                 config.port = (int)port;
             }
+        }
+        else if (key == "SERVER_KEY")
+        {
+            // The launcher shows the key in lowercase; accept it typed in capitals too.
+            std::string hubKey = value;
+            for (char &c : hubKey)
+                if (c >= 'A' && c <= 'Z')
+                    c = c - 'A' + 'a';
+            if (isHubKey(hubKey))
+                config.key = hubKey;
+            else if (!hubKey.empty())
+                problem("SERVER_KEY in config.txt must be the key the launcher shows: 8 to 64 letters and digits.");
         }
     }
     fclose(f);
@@ -198,7 +220,7 @@ bool saveConfig(AppConfig &config, std::string &error)
 {
     if (!config.sdReady)
     {
-        error = "The SD card could not be read, so the address was not saved. It is used until the app is closed.";
+        error = "The SD card could not be read, so the settings were not saved. They are used until the app is closed.";
         return false;
     }
 
@@ -234,15 +256,16 @@ bool saveConfig(AppConfig &config, std::string &error)
     }
     if (!out)
     {
-        error = "The SD card could not be written, so the address was not saved. It is used until the app is closed.";
+        error = "The SD card could not be written, so the settings were not saved. They are used until the app is closed.";
         return false;
     }
     std::string txt = root + "config.txt";
     std::string tmp = root + "config.tmp";
 
-    bool hostWritten = false, portWritten = false;
+    bool hostWritten = false, portWritten = false, keyWritten = false;
     std::string host = "SERVER_HOST=" + config.host;
     std::string port = "SERVER_PORT=" + std::to_string(config.port);
+    std::string hubKey = "SERVER_KEY=" + config.key;
     for (const std::string &line : lines)
     {
         std::string key = keyOf(line);
@@ -258,6 +281,12 @@ bool saveConfig(AppConfig &config, std::string &error)
                 fprintf(out, "%s\n", port.c_str());
             portWritten = true;
         }
+        else if (key == "SERVER_KEY" && !config.key.empty())
+        {
+            if (!keyWritten)
+                fprintf(out, "%s\n", hubKey.c_str());
+            keyWritten = true;
+        }
         else
         {
             fprintf(out, "%s\n", line.c_str());
@@ -267,6 +296,8 @@ bool saveConfig(AppConfig &config, std::string &error)
         fprintf(out, "%s\n", host.c_str());
     if (!portWritten)
         fprintf(out, "%s\n", port.c_str());
+    if (!keyWritten && !config.key.empty())
+        fprintf(out, "%s\n", hubKey.c_str());
 
     bool written = fflush(out) == 0 && !ferror(out);
     fsync(fileno(out)); // fclose below also writes everything out
@@ -274,14 +305,14 @@ bool saveConfig(AppConfig &config, std::string &error)
     if (!written)
     {
         remove(tmp.c_str());
-        error = "Writing config.txt failed, so the address was not saved. It is used until the app is closed.";
+        error = "Writing config.txt failed, so the settings were not saved. They are used until the app is closed.";
         return false;
     }
 
     remove(txt.c_str());
     if (rename(tmp.c_str(), txt.c_str()) != 0)
     {
-        error = "config.txt could not be replaced. The address is saved in config.tmp and is used from the next start.";
+        error = "config.txt could not be replaced. The settings are saved in config.tmp and are used from the next start.";
         return false;
     }
     config.root = root;

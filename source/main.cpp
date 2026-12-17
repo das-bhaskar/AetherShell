@@ -198,7 +198,7 @@ static void drawScreen()
     printLine(9, "  (A)     Send frame and clear");
     printLine(10, "  (X)     Finish and animate");
     printLine(11, "  (START) Reconnect Wi-Fi");
-    printLine(12, "  (SELECT) Change server");
+    printLine(12, "  (SELECT) Change server or key");
     drawStatus();
 }
 
@@ -211,7 +211,7 @@ static void halt(const std::string &text)
 }
 
 // ---------------------------------------------------------------------------
-// The hub's address
+// The hub's address and key
 // ---------------------------------------------------------------------------
 
 // The suffix that a short code is completed with: the saved host from its first
@@ -245,12 +245,34 @@ static std::string completeHost(const std::string &typed, std::string &error)
     return host;
 }
 
-static void showEntry(const std::string &typed, const std::string &problem, bool canCancel)
+enum class Entry
 {
-    std::string text = "Type the hub's address";
-    if (!hostSuffix().empty())
-        text += ", or only the part before " + hostSuffix();
+    Host,
+    Key,
+};
+
+// The saved value that Enter keeps when nothing is typed, or "".
+static const std::string &savedValue(Entry entry)
+{
+    return entry == Entry::Host ? config.host : config.key;
+}
+
+static void showEntry(Entry entry, const std::string &typed, const std::string &problem, bool canCancel)
+{
+    std::string text;
+    if (entry == Entry::Host)
+    {
+        text = "Type the hub's address";
+        if (!hostSuffix().empty())
+            text += ", or only the part before " + hostSuffix();
+    }
+    else
+    {
+        text = "Type the hub's key, which the launcher shows as SERVER_KEY";
+    }
     text += ". Then press Enter or A.";
+    if (!savedValue(entry).empty())
+        text += " Enter alone keeps the saved one.";
     if (canCancel)
         text += " B: cancel.";
     // At most two lines of what was typed fit with the rest; show its end.
@@ -261,15 +283,31 @@ static void showEntry(const std::string &typed, const std::string &problem, bool
     setStatus(text);
 }
 
-// Shows the keyboard until an address is entered. Returns false if cancelled,
-// which `canCancel` allows.
-static bool typeHost(std::string &host, bool canCancel)
+// Turns what was typed into the value to use, or returns "" with `error` set.
+// Nothing typed keeps the saved value, if there is one.
+static std::string completeEntry(Entry entry, const std::string &typed, std::string &error)
 {
-    showKeyboard();
+    if (typed.empty() && !savedValue(entry).empty())
+        return savedValue(entry);
+    if (entry == Entry::Host)
+        return completeHost(typed, error);
+    if (!isHubKey(typed))
+    {
+        error = "A key has 8 to 64 letters and digits.";
+        return "";
+    }
+    return typed;
+}
+
+// Shows the keyboard until an address or a key is entered. Returns false if
+// cancelled, which `canCancel` allows. The keyboard is still shown on return.
+static bool typeEntry(Entry entry, std::string &value, bool canCancel)
+{
+    // Hostnames are letters, digits, dashes and dots; keys are letters and digits.
+    const size_t maxLength = entry == Entry::Host ? 253 : 64;
     std::string typed;
     std::string problem;
-    showEntry(typed, problem, canCancel);
-    bool entered = false;
+    showEntry(entry, typed, problem, canCancel);
     while (1)
     {
         swiWaitForVBlank();
@@ -279,16 +317,13 @@ static bool typeHost(std::string &host, bool canCancel)
 
         if (key == DVK_ENTER || (down & KEY_A))
         {
-            host = completeHost(typed, problem);
-            if (!host.empty())
-            {
-                entered = true;
-                break;
-            }
+            value = completeEntry(entry, typed, problem);
+            if (!value.empty())
+                return true;
         }
         else if ((down & KEY_B) && canCancel)
         {
-            break;
+            return false;
         }
         else if (key == DVK_BACKSPACE)
         {
@@ -296,39 +331,46 @@ static bool typeHost(std::string &host, bool canCancel)
                 typed.pop_back();
             problem.clear();
         }
-        else if (key > 0 && typed.size() < 253)
+        else if (key > 0 && typed.size() < maxLength)
         {
-            // Hostnames are letters, digits, dashes and dots; case does not matter.
+            // Case does not matter.
             char c = (char)key;
             if (c >= 'A' && c <= 'Z')
                 c = c - 'A' + 'a';
-            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.')
-            {
-                typed += c;
-                problem.clear();
-            }
-            else
-            {
+            bool allowed = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                           (entry == Entry::Host && (c == '-' || c == '.'));
+            if (!allowed)
                 continue;
-            }
+            typed += c;
+            problem.clear();
         }
         else
         {
             continue;
         }
-        showEntry(typed, problem, canCancel);
+        showEntry(entry, typed, problem, canCancel);
     }
+}
+
+// Asks for the address, then the key. With `onlyKey`, asks for the key alone.
+// Returns false if cancelled, which `canCancel` allows.
+static bool typeSettings(std::string &host, std::string &key, bool canCancel, bool onlyKey)
+{
+    showKeyboard();
+    host = config.host;
+    bool entered = (onlyKey || typeEntry(Entry::Host, host, canCancel)) && typeEntry(Entry::Key, key, canCancel);
     keyboardHide();
     showCanvas();
     return entered;
 }
 
-// Uses `host` from now on and saves it to config.txt. Returns false, after
-// showing why, if it could not be saved.
-static bool useHost(const std::string &host)
+// Uses `host` and `key` from now on and saves them to config.txt. Returns
+// false, after showing why, if they could not be saved.
+static bool useSettings(const std::string &host, const std::string &key)
 {
     bool changed = host != config.host;
     config.host = host;
+    config.key = key;
     drawServer();
     if (changed)
     {
@@ -343,35 +385,47 @@ static bool useHost(const std::string &host)
         setStatus(error);
         return false;
     }
-    setStatus("Saved " + host + " to config.txt.", NOTICE_FRAMES);
+    setStatus("Saved the address and key to config.txt.", NOTICE_FRAMES);
     return true;
 }
 
-// At start: confirm the saved address, or type a new one. Returns the reason
-// a typed address could not be saved, or "".
+// At start: confirm the saved address and key, or type new ones. Returns the
+// reason they could not be saved, or "".
 static std::string chooseHost(bool configOk, const std::string &configError)
 {
     while (1)
     {
-        if (configOk)
-            setStatus("Press A to use this server, or X to type a new address. SELECT changes it later.");
+        bool needKey = configOk && config.key.empty();
+        if (needKey)
+            setStatus("config.txt has no SERVER_KEY yet. Press A to type the key the launcher shows, or X to type a new address and key.");
+        else if (configOk)
+            setStatus("Press A to use this server, or X to type a new address or key. SELECT changes them later.");
         else
-            setStatus(configError + "\nPress X to type the hub's address.");
+            setStatus(configError + "\nPress X to type the hub's address and key.");
 
+        bool onlyKey;
         while (1)
         {
             swiWaitForVBlank();
             scanKeys();
             u32 down = keysDown();
             if ((down & KEY_A) && configOk)
-                return "";
-            if (down & KEY_X)
+            {
+                if (!needKey)
+                    return "";
+                onlyKey = true;
                 break;
+            }
+            if (down & KEY_X)
+            {
+                onlyKey = false;
+                break;
+            }
         }
 
-        std::string host;
-        if (typeHost(host, true))
-            return useHost(host) ? "" : statusText;
+        std::string host, key;
+        if (typeSettings(host, key, true, onlyKey))
+            return useSettings(host, key) ? "" : statusText;
     }
 }
 
@@ -507,6 +561,8 @@ static std::string describeFailure(const HttpResponse &r)
         break;
     }
 
+    if (r.status == 401)
+        return "The hub did not accept the key. Press SELECT, then Enter to keep the address, and type the key the launcher shows.";
     if (r.status == 404)
         return "The server answered 404 Not Found. If the tunnel restarted, its address changed: update SERVER_HOST in config.txt.";
     std::string message = hubMessage(r);
@@ -543,7 +599,7 @@ static bool isSessionId(const std::string &s)
 static void startSession()
 {
     setStatus("Starting a new session...");
-    HttpResponse r = httpRequest(config, "GET", "/session/new", "", REQUEST_TIMEOUT, showRequestProgress);
+    HttpResponse r = httpRequest(config, "POST", "/session/new", "", REQUEST_TIMEOUT, showRequestProgress);
     if (r.error != HttpError::None || r.status != 200)
     {
         setStatus(describeFailure(r));
@@ -588,7 +644,7 @@ static void sendFrame()
     {
         // The drawing stays on screen, so it can be sent once the problem is fixed.
         std::string text = describeFailure(r);
-        if (worthRetrying(r))
+        if (worthRetrying(r) || r.status == 401)
             text += "\nThe drawing was kept: press A to send it again.";
         else if (isNoSession(r))
             text += " The drawing was kept: press A after Y to send it.";
@@ -612,7 +668,7 @@ static void sendFrame()
 static void finishSession()
 {
     setStatus("Making the animation. This can take up to a minute.");
-    HttpResponse r = httpRequest(config, "GET", "/session/done", "", DONE_TIMEOUT, showCancellableProgress);
+    HttpResponse r = httpRequest(config, "POST", "/session/done", "", DONE_TIMEOUT, showCancellableProgress);
     if (r.error == HttpError::Cancelled)
     {
         setStatus("Stopped waiting. The hub carries on, and the iPhone app shows the animation when it is ready.");
@@ -727,11 +783,11 @@ int main(void)
                 isDrawing = false;
                 drawPoints();
             }
-            std::string host;
-            if (typeHost(host, true))
-                useHost(host);
+            std::string host, key;
+            if (typeSettings(host, key, true, false))
+                useSettings(host, key);
             else
-                setStatus("The server was not changed.", NOTICE_FRAMES);
+                setStatus("Nothing was changed.", NOTICE_FRAMES);
         }
         else if (kDown & KEY_Y)
         {
