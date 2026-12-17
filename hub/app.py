@@ -50,7 +50,7 @@ def process():
         # 2. Pick ONE image for AI analysis (last frame)
         image_path = os.path.join(OUTPUT_DIR, filenames[-1])
 
-        # 3. Send to Gemini and get single-letter interpretation
+        # 3. Send to Gemini and get its classification (a word such as "cat")
         ai_description = analyze_with_gemini(image_path)
 
         # 4. Return result to Java

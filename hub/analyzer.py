@@ -51,8 +51,10 @@ LABELS = {
 
 def analyze_with_gemini(image_path: str) -> str:
     """
-    Sends exactly one PNG image to Gemini and returns
-    a single-letter classification (A–K) or '?' on failure.
+    Sends exactly one PNG image to Gemini and returns its classification as a
+    word from LABELS ("stickman", "cat", ...). Returns "AI Offline" without an
+    API key, "No Image" if the image is missing, and "?" if Gemini fails or
+    answers with something other than one of the letters.
     """
 
     if not client:
@@ -62,7 +64,9 @@ def analyze_with_gemini(image_path: str) -> str:
         return "No Image"
 
     try:
-        img = Image.open(image_path)
+        # Load the image into memory and close the file.
+        with Image.open(image_path) as opened:
+            img = opened.copy()
 
         prompt = (
             "You are classifying a simple hand-drawn sketch.\n\n"
@@ -99,7 +103,7 @@ def analyze_with_gemini(image_path: str) -> str:
         letter = response.text.strip()[:1]
 
         if letter in LABELS:
-            return letter
+            return decode_label(letter)
 
         return "?"
 
