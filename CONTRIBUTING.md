@@ -1,0 +1,53 @@
+# Contributing to AetherShell
+
+Thank you for helping. This document explains how work is organised, how to build and test each part, and what a pull request needs before it can be merged.
+
+## Before you start
+
+- Read [ARCHITECTURE.md](ARCHITECTURE.md). The transport design (an unencrypted ngrok tunnel for the DS, a cloudflared tunnel for the iPhone) is settled; changes must work within it.
+- Set up a working copy with [BUILD.md](BUILD.md).
+- To report a security problem, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## Finding work
+
+Work is tracked in GitHub issues, organised as:
+
+- **EPIC**: a large area of work, titled `[EPIC n] NAME`, with a checklist of its tasks.
+- **USER STORY**: a user-facing outcome within an epic, titled `[US n.n] ...`.
+- **TASK**: one concrete change, titled `[TASK n.n] ...`, with a technical description, implementation details, a definition of success and any critical constraints.
+
+Issues labelled `good first issue` are small and self-contained. Comment on an issue before starting larger work, so that effort is not duplicated.
+
+## Building and testing each part
+
+| Part | Build | Test |
+|---|---|---|
+| DS app | `make` in the repository root | On a DSi. Emulators do not provide the Wi-Fi the app needs. |
+| Hub | `cd hub && ./mvnw -B package -DskipTests` | Start it with the launcher and run a full session |
+| Worker | Installed and started by the launcher | A full session; the result JSON and PNGs in `hub/static/output/` |
+| iOS app | Xcode, `iAetherShell/iAetherShell.xcodeproj` | On an iPhone or iPad; the AR view needs a camera |
+| Launchers | Nothing to build | `python .github/launcher-test/smoke.py` |
+
+Do not run `./mvnw test` on a machine where ngrok or cloudflared is installed. The test starts the full application, which opens real public tunnels (#116).
+
+The launcher smoke test replaces ngrok and cloudflared with stand-in programs, so it opens no tunnels. It needs ports 8080, 8443 and 5001 to be free.
+
+The DS build is reproducible. A change that is not meant to change the ROM should leave `aethershell.nds` byte-identical; compare its SHA-256 before and after.
+
+## Branches and commits
+
+- Branch from `main` and name the branch after the area and the change, for example `hub/session-timeouts`, `ds/wifi-timeout`, `ios/frame-order`, `ci/run-tests` or `docs/build-guide`.
+- Write commit messages in the form `type(scope): summary`, where `type` is one of `feat`, `fix`, `build`, `ci`, `docs`, `chore`, `refactor` or `test`, for example `fix(hub): reject frames without a session`. Use the body to explain why the change is needed and how it was verified.
+- Reference issues in the commit body or pull request description with `Refs #123`, or `Closes #123` when the change completes the issue.
+
+## Pull requests
+
+- Keep each pull request to one concern.
+- Describe the problem it solves, what changed, and how it was tested. The pull request template lists what to include.
+- CI must pass. `build-hub` and `build-nds` are required; the `launchers` job runs the launchers on Linux, macOS and Windows.
+- Changes to the DS app or the iOS app must say whether they were tested on hardware.
+- The maintainer reviews and merges every pull request into `main`.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
