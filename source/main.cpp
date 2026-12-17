@@ -197,9 +197,10 @@ static bool showWifiProgress(WifiStage stage, int frames)
 {
     if (frames % SECONDS == 0)
     {
+        // At most 23 characters, so that the seconds still fit on the line.
         const char *what = stage == WifiStage::GettingIP    ? "Getting an IP address"
                            : stage == WifiStage::Connecting ? "Connecting"
-                                                            : "Looking for a saved network";
+                                                            : "Looking for a network";
         printLine(ROW_LAST, "  %s... %ds", what, frames / SECONDS);
     }
     scanKeys();
