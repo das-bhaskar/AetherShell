@@ -21,10 +21,13 @@ public class WebConfig implements WebMvcConfigurer {
                 .addResourceLocations(finalPath + "output/")
                 .setCachePeriod(0);
     }
+    /**
+     * Refuses every cross-origin request with 403, including the preflight. The DS
+     * and the iOS app are not browsers and send no Origin header, so they are not
+     * affected; this stops web pages from calling the hub from a visitor's browser.
+     */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**")
-                .allowedOrigins("*")
-                .allowedMethods("GET", "POST", "OPTIONS");
+        registry.addMapping("/**").allowedOrigins();
     }
 }
