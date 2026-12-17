@@ -30,30 +30,38 @@ The first stable release for macOS is now live.
   </a>
 </p>
 
-Support for Windows and Linux is currently in development and coming soon.
+To run AetherShell on macOS, Linux or Windows from source, follow [BUILD.md](BUILD.md). It costs nothing to run: the tunnels use free plans, and the Gemini API key is optional.
 
 ---
 
 ## Features
 * **Zero-Lag Sketching:** Draw naturally on your DSi touch screen.
 * **AR Integration:** View your creations through the official [iOS Companion App](https://apps.apple.com/app/aethershell/id6757910723).
-* **Standalone Execution:** No Python or Java installation required for the macOS release.
+* **Runs Anywhere:** One launcher for macOS, Linux and Windows sets up and starts everything from a clone.
+* **Free to Run:** Free ngrok and Cloudflare tunnels; AI descriptions with Gemini are optional.
+
+**Privacy note:** traffic between the DSi and the hub is unencrypted and should be treated as public. The DSi cannot use HTTPS; [ARCHITECTURE.md](ARCHITECTURE.md) explains the design.
+
+---
+
+## Documentation
+* [BUILD.md](BUILD.md): install, build and run every part, step by step.
+* [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, and why there are two tunnels.
+* [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and submit changes.
+* [SECURITY.md](SECURITY.md): how to report a vulnerability privately, and the known limitations.
 
 ---
 
 ## For Developers and Contributors
 I am looking for contributors to help expand the AetherShell ecosystem.
 
-**How to contribute:**
-1. **Fork** the repository.
-2. Create a feature branch.
-3. Submit a **Pull Request** for review.
+**How to contribute:** read [CONTRIBUTING.md](CONTRIBUTING.md), then fork the repository, create a branch, and open a **Pull Request** for review.
 
 Note: As the project maintainer, I manually review and approve all merges into the main branch to ensure system stability.
 
 **Current Roadmap:**
-- [ ] Windows Standalone Release
-- [ ] Linux (Ubuntu/Debian) Support
+- [x] Windows and Linux support (run from source)
+- [ ] Windows and Linux standalone downloads
 - [ ] Android Companion APP
 - [ ] Infrastructure for AI implementation is already set up, refer dev logs.
 

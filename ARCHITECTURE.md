@@ -1,0 +1,79 @@
+# Architecture
+
+AetherShell carries a drawing from a Nintendo DSi, over the public internet, to an iPhone that displays it in augmented reality. This document describes the parts of the system, how a drawing moves through them, and the constraints that fix the transport design.
+
+## Components
+
+| Component | Location | Technology | Role |
+|---|---|---|---|
+| DS app | `source/`, `include/` | C++, libnds, dswifi | Records touchscreen strokes and sends them over Wi-Fi |
+| Hub | `hub/src/` | Java 21, Spring Boot | Receives frames, starts both tunnels, coordinates the worker, serves results |
+| Worker | `hub/app.py`, `hub/renderer.py`, `hub/analyzer.py` | Python, Flask, Pillow, google-genai | Renders frames to PNG and classifies the drawing with Gemini |
+| iOS app | `iAetherShell/` | Swift, SwiftUI, ARKit | Connects by QR code, downloads the frames and animates them in AR |
+| Launchers | `hub/Start_*`, `hub/launcher/` | bash, PowerShell | Prepare and start the hub and worker, and stop everything on exit |
+
+```
+ Nintendo DSi                                                    iPhone / iPad
+      |                                                                ^
+      | plain HTTP, port 80                                            | HTTPS
+      v                                                                |
+ ngrok tunnel (ephemeral, --scheme http)            cloudflared quick tunnel
+      |                                                                ^
+      v                                                                |
+  hub :8080  ------------------  same Spring Boot hub  -------------  hub :8443
+      |
+      | HTTP, localhost only
+      v
+  worker 127.0.0.1:5001  -->  PNG files in hub/static/output/  -->  served by the hub at /output/
+```
+
+The hub runs on the user's computer. It starts both tunnels itself (`ngrok http 8080 --scheme http` and `cloudflared tunnel --url http://localhost:8443`) and prints the DS configuration and the iPhone QR code once each tunnel reports its address. Both ports serve the same application; the split exists only so that each tunnel has its own entry point.
+
+## How a drawing moves through the system
+
+1. **New session.** The user presses Y. The DS sends `GET /session/new`. The hub creates an eight-character session ID, makes it the current session, and clears earlier output images.
+2. **Frames.** For each drawing the user presses A. The DS sends `POST /session/frame` with a `text/plain` body of points, `x,y;x,y;...`. The hub stores the frame in memory under the current session.
+3. **Finish.** The user presses X. The DS sends `GET /session/done`. The hub sends the session's frames to the worker (`POST http://localhost:5001/process_vram`). The worker draws each frame at eight times the DS resolution, crops it to the drawing, saves it as a PNG, and sends the last frame to Gemini for a one-letter category. Without a Gemini key the description is `AI Offline`. The hub stores the result.
+4. **Viewing.** The iOS app turns the scanned QR code (the quick tunnel's ID) into `https://<id>.trycloudflare.com`. It asks `GET /session/latest` for the current session ID, downloads the frames from `GET /output/<session>_frame_<n>.png`, and animates them in AR. The hub also serves the stored result, including the image list and the Gemini description, at `GET /session/results/{id}`; the app does not use it yet (#90, #92).
+
+Sessions and results are held in memory; nothing is stored in a database, and output images are deleted when the next session starts.
+
+The DS sends minimal HTTP/1.1 requests with only the `Host`, `Content-Type`, `Content-Length` and `Connection` headers. Some development logs in `docs/` mention an `ngrok-skip-browser-warning` header; the current firmware does not send one and works on hardware without it.
+
+## Transport constraints
+
+The transport design looks unusual: two tunnels, one of them deliberately unencrypted, and an address that changes on every start. Each of these follows from a hard constraint. The design is settled and is not open for redesign.
+
+1. **The DS leg must be plain HTTP on port 80.** The DS's network stack (dswifi) has no practical TLS implementation, so the console cannot make HTTPS requests. The hub therefore prints `SERVER_PORT=80`, and the DS connects without encryption.
+2. **That is why the DS address changes on every start.** ngrok's free plan serves its static and reserved domains over HTTPS only. The only free way to get a plain HTTP endpoint is an ephemeral tunnel started with `--scheme http`, which receives a new random hostname each time. The hostname is entered into `config.txt` on the SD card after every start. Entering it on the DS itself instead is tracked in #77.
+3. **The iPhone leg must be HTTPS.** iOS App Transport Security blocks plain HTTP. The iPhone therefore cannot use the DS's tunnel, and a second tunnel is required: a cloudflared quick tunnel, which provides HTTPS and needs no account.
+4. **The goal is operation over the public internet.** The DS and the iPhone do not need to be on the same network as the hub. A local-network-only or direct device-to-device version would be a different, much simpler project, and is not what AetherShell is.
+
+Proposals to replace ngrok, merge the two tunnels into one, add TLS to the DS leg, or restrict the system to a local network will not be accepted. Improvements such as authentication and input validation (tracked in #58) must work within this design.
+
+## Security posture
+
+- **Traffic between the DS and the hub is unencrypted** and crosses the public internet. Treat drawings sent from the DS as public.
+- **The hub has no authentication yet** (#98). Anyone who learns a tunnel address can call the hub's endpoints while it is running. Tunnel addresses are random and change on every start, which limits but does not remove that exposure.
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
+
+## Runtime files
+
+In a clone, the hub and the worker both run with `hub/` as their working directory.
+
+| Path | Contents |
+|---|---|
+| `hub/venv/` | The worker's Python environment, created by the launcher |
+| `hub/target/hub.jar` | The hub, built by the launcher with the Maven wrapper |
+| `hub/static/output/` | Rendered PNGs, served at `/output/` |
+| `hub/logs/` | `hub.log`, `worker.log`, `setup.log`, and the launcher's process list |
+| `hub/CONNECTION_INFO.txt` | The DS configuration and the iPhone QR code from the latest start |
+| `.env` (repository root) | Optional `GEMINI_API_KEY`; see `.env.example` |
+| `config.txt` (SD card root) | `SERVER_HOST` and `SERVER_PORT` for the DS; see `config.example.txt` |
+
+The launchers also support a release layout, in which a prebuilt `backend/` folder (hub jar and packaged worker) takes the place of `hub/venv/` and `hub/target/`.
+
+## Development logs
+
+`docs/` holds the dated development logs written while the system was built. They are a historical record, not a description of the current code: some describe designs that were later dropped, such as a PostgreSQL database, a LangChain worker, and the `ngrok-skip-browser-warning` header. Where they disagree with this document or the code, the code is correct.
