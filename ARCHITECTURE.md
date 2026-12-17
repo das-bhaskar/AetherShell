@@ -27,16 +27,18 @@ AetherShell carries a drawing from a Nintendo DSi, over the public internet, to 
   worker 127.0.0.1:5001  -->  PNG files in hub/static/output/  -->  served by the hub at /output/
 ```
 
-The hub runs on the user's computer. It starts both tunnels itself (`ngrok http 8080 --scheme http` and `cloudflared tunnel --url http://localhost:8443`) and prints the DS configuration and the iPhone QR code once each tunnel reports its address. Both ports serve the same application; the split exists only so that each tunnel has its own entry point.
+The hub runs on the user's computer. It starts both tunnels itself (`ngrok http 8080 --scheme http` and `cloudflared tunnel --url http://localhost:8443`) and prints the DS configuration and the iPhone QR code once each tunnel reports its address. It stops both tunnels when it shuts down, including after a failed start. Both ports serve the same application; the split exists only so that each tunnel has its own entry point.
 
 ## How a drawing moves through the system
 
 1. **New session.** The user presses Y. The DS sends `GET /session/new`. The hub creates an eight-character session ID, makes it the current session, and clears earlier output images.
-2. **Frames.** For each drawing the user presses A. The DS sends `POST /session/frame` with a `text/plain` body of points, `x,y;x,y;...`. The hub stores the frame in memory under the current session.
-3. **Finish.** The user presses X. The DS sends `GET /session/done`. The hub sends the session's frames to the worker (`POST http://localhost:5001/process_vram`). The worker draws each frame at eight times the DS resolution, crops it to the drawing, saves it as a PNG, and sends the last frame to Gemini for a one-letter category. Without a Gemini key the description is `AI Offline`. The hub stores the result.
+2. **Frames.** For each drawing the user presses A. The DS sends `POST /session/frame` with a `text/plain` body of points, `x,y;x,y;...`. The hub checks the frame and stores it in memory under the current session.
+3. **Finish.** The user presses X. The DS sends `GET /session/done`. The hub sends the session's frames to the worker (`POST http://localhost:5001/process_vram`). The worker draws each frame at eight times the DS resolution, crops it to the drawing, saves it as a PNG, and sends the last frame to Gemini for a one-letter category. Without a Gemini key the description is `AI Offline`. The hub stores the result. If the worker is not running, fails, or does not answer within 60 seconds, the hub answers with an error status (503, 502 or 504) and a reason, and stores the failure as the session's result.
 4. **Viewing.** The iOS app turns the scanned QR code (the quick tunnel's ID) into `https://<id>.trycloudflare.com`. It asks `GET /session/latest` for the current session ID, downloads the frames from `GET /output/<session>_frame_<n>.png`, and animates them in AR. The hub also serves the stored result, including the image list and the Gemini description, at `GET /session/results/{id}`; the app does not use it yet (#90, #92).
 
-Sessions and results are held in memory; nothing is stored in a database, and output images are deleted when the next session starts.
+Sessions and results are held in memory; nothing is stored in a database. The hub keeps the current session's frames and the results of the 10 most recently finished sessions, and output images are deleted when the next session starts.
+
+The hub checks what it receives. A frame must be points of the form `x,y` with values from 0 to 255, at most 128 KB, and a session accepts at most 100 frames. If an upload from the DS is cut off, the points that arrived whole are kept. The worker only accepts session IDs in the form the hub generates, and its error responses carry a reference to the details in its log rather than the details themselves.
 
 The DS sends minimal HTTP/1.1 requests with only the `Host`, `Content-Type`, `Content-Length` and `Connection` headers. Some development logs in `docs/` mention an `ngrok-skip-browser-warning` header; the current firmware does not send one and works on hardware without it.
 
@@ -55,6 +57,7 @@ Proposals to replace ngrok, merge the two tunnels into one, add TLS to the DS le
 
 - **Traffic between the DS and the hub is unencrypted** and crosses the public internet. Treat drawings sent from the DS as public.
 - **The hub has no authentication yet** (#98). Anyone who learns a tunnel address can call the hub's endpoints while it is running. Tunnel addresses are random and change on every start, which limits but does not remove that exposure.
+- **Web pages cannot call the hub.** The hub refuses cross-origin requests, so a page open in a browser cannot read results or send frames. The DS and the iOS app are not browsers and are not affected.
 
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 

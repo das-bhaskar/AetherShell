@@ -1,179 +1,140 @@
 package bhaskar.aethershell.hub.controller;
 
+import bhaskar.aethershell.hub.service.FrameFormat;
 import bhaskar.aethershell.hub.service.PythonBridgeService;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.MultiFormatWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
+import bhaskar.aethershell.hub.service.SessionStore;
+import bhaskar.aethershell.hub.service.WorkerException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.InputStreamReader;
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.List;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/session")
 public class DsController {
 
-    @Autowired
-    private PythonBridgeService pythonBridge;
+    private final PythonBridgeService pythonBridge;
+    private final SessionStore sessions;
 
-    private final ConcurrentHashMap<String, List<String>> activeSessions = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Map<String, Object>> sessionResults = new ConcurrentHashMap<>();
-    private volatile String currentSessionId = null;
-
-    @PostConstruct
-    public void initHub() {
-        System.out.println("\n--- AETHERSHELL HUB STARTING ---");
-
-        // 1. Setup Python Sandbox & Run Worker (Safe for Users)
-        //setupAndRunPython();
-
-        // 2. Launch Tunnels (Handles local binaries or system brew)
-        startTunnel("cloudflared", "tunnel", "--url", "http://localhost:8443");
-        startTunnel("ngrok", "http", "8080", "--scheme", "http", "--log=stdout");    }
-
- /*   private void setupAndRunPython() {
-        new Thread(() -> {
-            try {
-                String root = System.getProperty("user.dir");
-                // Check if we are in "Release Mode" (executable exists)
-                // or "Dev Mode" (app.py exists)
-                File visionEngine = new File(root, "vision_engine");
-                File pythonScript = new File(root, "app.py");
-
-                if (visionEngine.exists()) {
-                    System.out.println("[SYSTEM] Portable Vision Engine detected. Launching...");
-                    new ProcessBuilder("./vision_engine").inheritIO().start();
-                } else if (pythonScript.exists()) {
-                    System.out.println("[SYSTEM] Dev mode detected. Running app.py...");
-//f0r development
-                    new ProcessBuilder("python3", "app.py").inheritIO().start();
-                } else {
-                    System.err.println("[ERROR] No Python worker found (checked for vision_engine and app.py)");
-                }
-            } catch (Exception e) {
-                System.err.println("[ERROR] Python Startup Failed: " + e.getMessage());
-            }
-        }).start();
-    }
-*/
-    private void startTunnel(String binName, String... args) {
-        new Thread(() -> {
-            try {
-                // Portable logic: use ./bin if present (User mode), else use system bin (Dev mode)
-                File localBin = new File(System.getProperty("user.dir") + "/" + binName);
-                String commandToRun = localBin.exists() ? "./" + binName : binName;
-
-                List<String> command = new ArrayList<>();
-                command.add(commandToRun);
-                command.addAll(Arrays.asList(args));
-
-                ProcessBuilder pb = new ProcessBuilder(command);
-                pb.redirectErrorStream(true);
-                Process process = pb.start();
-
-                BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-                String line;
-
-                // Matches http or https for Cloudflare and Ngrok.
-                // ngrok free-plan dev domains use ngrok-free.app or (newer accounts) ngrok-free.dev.
-                Pattern pattern = Pattern.compile("http(s)?://[a-zA-Z0-9.-]+\\.(trycloudflare\\.com|ngrok-free\\.(?:app|dev))");
-
-                while ((line = reader.readLine()) != null) {
-                    Matcher matcher = pattern.matcher(line);
-                    if (matcher.find()) {
-                        String url = matcher.group();
-                        if (url.contains("cloudflare")) {
-                            printQRCode(url);
-                        } else if (url.contains("ngrok")) {
-                            printDsConfig(url);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("[ERROR] " + binName + " Tunnel Failed: " + e.getMessage());
-            }
-        }).start();
-    }
-
-    private void printQRCode(String url) {
-        try {
-            // Extraction logic for iPhone scan
-            String id = url.replace("https://", "").replace(".trycloudflare.com", "");
-            Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
-            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.L);
-            hints.put(EncodeHintType.MARGIN, 1);
-
-            BitMatrix matrix = new MultiFormatWriter().encode(id, BarcodeFormat.QR_CODE, 0, 0, hints);
-
-            System.out.println("\n[ SCAN FOR IPHONE ]");
-            for (int y = 0; y < matrix.getHeight(); y++) {
-                StringBuilder sb = new StringBuilder("    ");
-                for (int x = 0; x < matrix.getWidth(); x++) {
-                    sb.append(matrix.get(x, y) ? "██" : "  ");
-                }
-                System.out.println(sb.toString());
-            }
-            System.out.println("    ID: " + id);
-            System.out.println("    URL: " + url);
-        } catch (Exception e) {
-            System.err.println("QR Print Error: " + e.getMessage());
-        }
-    }
-
-    private void printDsConfig(String url) {
-        String cleanUrl = url.replace("http://", "").replace("https://", "");
-        System.out.println("\n[ NDS SD CARD: config.txt PLEASE PASTE AS IS]");
-        System.out.println("--------------------------------");
-        System.out.println("SERVER_HOST=" + cleanUrl);
-        System.out.println("SCHEME=http");
-        System.out.println("SERVER_PORT=80");
-        System.out.println("--------------------------------");
+    public DsController(PythonBridgeService pythonBridge, SessionStore sessions) {
+        this.pythonBridge = pythonBridge;
+        this.sessions = sessions;
     }
 
     @GetMapping("/latest")
     public String getLatestSession() {
-        return (currentSessionId != null) ? currentSessionId : "NONE";
+        String id = sessions.currentSessionId();
+        return (id != null) ? id : "NONE";
     }
 
     @GetMapping("/new")
     public String startSession() {
         clearOutputFolder();
-        currentSessionId = UUID.randomUUID().toString().substring(0, 8);
-        activeSessions.put(currentSessionId, new ArrayList<>());
-        System.out.println("\n[SESSION] New: " + currentSessionId);
-        return currentSessionId;
+        String id = sessions.startSession();
+        System.out.println("\n[SESSION] New: " + id);
+        return id;
     }
 
     @PostMapping("/frame")
-    public String receiveFrame(@RequestBody String coordinateString) {
-        if (currentSessionId == null) return "Error: No Session";
-        activeSessions.get(currentSessionId).add(coordinateString.trim());
-        return "Stored";
+    public ResponseEntity<String> receiveFrame(HttpServletRequest request) {
+        Upload upload = readUpload(request);
+        if (upload == null) {
+            return text(HttpStatus.PAYLOAD_TOO_LARGE, "Error: Frame is larger than " + FrameFormat.MAX_BYTES + " bytes");
+        }
+
+        String frame;
+        try {
+            frame = FrameFormat.normalize(upload.body(), upload.complete());
+        } catch (IllegalArgumentException e) {
+            return text(HttpStatus.BAD_REQUEST, "Error: " + e.getMessage());
+        }
+
+        SessionStore.AddResult added = sessions.addFrame(frame);
+        return switch (added.outcome()) {
+            case STORED -> text(HttpStatus.OK, "Stored");
+            case NO_SESSION -> text(HttpStatus.CONFLICT, "Error: No Session");
+            case SESSION_FULL -> text(HttpStatus.CONFLICT,
+                    "Error: Session already has " + SessionStore.MAX_FRAMES_PER_SESSION + " frames");
+        };
+    }
+
+    /** A frame body, and whether all of it arrived. */
+    private record Upload(String body, boolean complete) {
+    }
+
+    /**
+     * Reads the request body, up to {@link FrameFormat#MAX_BYTES}. Returns null if the
+     * body is larger. If the connection ends before the declared length arrives (the
+     * DS can stop sending part-way through a frame), returns what did arrive, marked
+     * incomplete.
+     */
+    private static Upload readUpload(HttpServletRequest request) {
+        long declared = request.getContentLengthLong();
+        if (declared > FrameFormat.MAX_BYTES) return null;
+
+        ByteArrayOutputStream received = new ByteArrayOutputStream();
+        boolean complete = true;
+        byte[] buffer = new byte[8192];
+        try {
+            InputStream in = request.getInputStream();
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                received.write(buffer, 0, n);
+                if (received.size() > FrameFormat.MAX_BYTES) return null;
+            }
+        } catch (IOException e) {
+            complete = false;
+        }
+        if (declared >= 0 && received.size() < declared) complete = false;
+        return new Upload(received.toString(StandardCharsets.ISO_8859_1), complete);
+    }
+
+    private static ResponseEntity<String> text(HttpStatus status, String body) {
+        return ResponseEntity.status(status).body(body);
     }
 
     @GetMapping("/done")
-    public Map<String, Object> finalizeSession() {
-        if (currentSessionId == null) return Collections.singletonMap("error", "No session");
-        List<String> allFrames = activeSessions.get(currentSessionId);
-        Map<String, Object> result = pythonBridge.callPythonWorker(currentSessionId, allFrames);
-        if (result != null) sessionResults.put(currentSessionId, result);
-        return result;
+    public ResponseEntity<Map<String, Object>> finalizeSession() {
+        SessionStore.Snapshot session = sessions.currentSnapshot();
+        if (session == null) return error(HttpStatus.CONFLICT, "No session");
+        if (session.frames().isEmpty()) return error(HttpStatus.CONFLICT, "The session has no frames");
+
+        try {
+            Map<String, Object> result = pythonBridge.callPythonWorker(session.id(), session.frames());
+            sessions.putResult(session.id(), result);
+            return ResponseEntity.ok(result);
+        } catch (WorkerException e) {
+            // Recorded so that /session/results reports the failure instead of "processing".
+            Map<String, Object> failure = errorBody(e.getMessage());
+            sessions.putResult(session.id(), failure);
+            return ResponseEntity.status(e.reason().status()).body(failure);
+        }
+    }
+
+    private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(errorBody(message));
+    }
+
+    private static Map<String, Object> errorBody(String message) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", "error");
+        body.put("error", message);
+        return body;
     }
 
     @GetMapping("/results/{id}")
     public Map<String, Object> getResults(@PathVariable String id) {
-        return sessionResults.getOrDefault(id, Collections.singletonMap("status", "processing"));
+        Map<String, Object> result = sessions.getResult(id);
+        return (result != null) ? result : Collections.singletonMap("status", "processing");
     }
 
     private void clearOutputFolder() {
