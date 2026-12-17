@@ -7,6 +7,7 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -32,11 +33,24 @@ public class TunnelManager {
     private static final long STOP_GRACE_SECONDS = 5;
 
     private final List<Process> processes = new ArrayList<>();
+    private final boolean enabled;
     private boolean stopped = false;
+
+    /**
+     * @param enabled {@code aethershell.tunnels.enabled}; the tests set it to false
+     *                so that starting the application never opens public tunnels.
+     */
+    public TunnelManager(@Value("${aethershell.tunnels.enabled:true}") boolean enabled) {
+        this.enabled = enabled;
+    }
 
     @PostConstruct
     public void start() {
         System.out.println("\n--- AETHERSHELL HUB STARTING ---");
+        if (!enabled) {
+            System.out.println("Tunnels are off (aethershell.tunnels.enabled=false).");
+            return;
+        }
 
         // Backstop for shutdowns that skip the application context's own cleanup.
         Runtime.getRuntime().addShutdownHook(new Thread(this::stop, "tunnel-shutdown"));
