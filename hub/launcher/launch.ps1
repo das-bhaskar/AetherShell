@@ -451,6 +451,7 @@ try {
         '-------------------------------------------------'
     ) + $dsBlock + @(
         '-------------------------------------------------'
+        "Or, on the DS, press SELECT and type: $($ngrokHost.Split('.')[0])"
         ''
         '--- [ IPHONE / IPAD LINK ] ---'
         "URL: $cfUrl"

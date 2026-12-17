@@ -49,7 +49,7 @@ The launcher checks the prerequisites and tells you what is missing. The first r
 
 When the hub is ready, the launcher prints:
 
-- the lines for the DS's `config.txt` (`SERVER_HOST=...`)
+- the DS's address: the lines for `config.txt` (`SERVER_HOST=...`), and the short code to type on the DS instead
 - a QR code for the iPhone app
 
 The same information is saved to `hub/CONNECTION_INFO.txt`. Leave the window open while you use AetherShell. Press Ctrl+C to stop it; this stops the hub, the worker and both tunnels.

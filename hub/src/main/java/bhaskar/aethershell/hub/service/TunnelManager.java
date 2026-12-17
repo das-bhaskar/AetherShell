@@ -164,5 +164,6 @@ public class TunnelManager {
         System.out.println("SERVER_HOST=" + cleanUrl);
         System.out.println("SERVER_PORT=80");
         System.out.println("--------------------------------");
+        System.out.println("Or, on the DS, press SELECT and type: " + cleanUrl.split("\\.", 2)[0]);
     }
 }
