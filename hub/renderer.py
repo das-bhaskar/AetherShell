@@ -9,57 +9,86 @@ import os
 # else is refused, so a session ID can never form a path outside output_dir.
 SESSION_ID = re.compile(r"[a-f0-9]{8}")
 
+# The DS screen, and the point the DS sends when the pen is lifted. 255,255 is
+# never a drawn point: the screen is 192 pixels high.
+DS_WIDTH, DS_HEIGHT = 256, 192
+PEN_LIFT = (255, 255)
+
 
 def is_valid_session_id(session_id):
     return isinstance(session_id, str) and SESSION_ID.fullmatch(session_id) is not None
 
 
+def parse_strokes(coords_string):
+    """Splits a frame ("x,y;x,y;...") into strokes, breaking at each pen lift."""
+    strokes, stroke = [], []
+    for pair in coords_string.split(';'):
+        pair = pair.strip()
+        if ',' not in pair:
+            continue
+        try:
+            x, y = map(int, pair.split(','))
+        except (ValueError, TypeError):
+            continue
+        if (x, y) == PEN_LIFT:
+            if stroke:
+                strokes.append(stroke)
+            stroke = []
+            continue
+        # Older firmware could record a spurious 0,0 touch.
+        if x <= 1 and y <= 1:
+            continue
+        stroke.append((x, y))
+    if stroke:
+        strokes.append(stroke)
+    return strokes
+
+
 def draw_frame(session_id, frames, output_dir, scale=8):
+    """Renders each frame to <session_id>_frame_<i>.png and returns the file names.
+
+    Every frame of the session is cropped to the same box, the area all frames'
+    drawings cover, so the frames stay aligned with each other in the animation.
+    """
     if not is_valid_session_id(session_id):
         raise ValueError("invalid session_id")
 
-    generated_files = []
-    orig_w, orig_h = 256, 192
-    canvas_size = (orig_w * scale, orig_h * scale)
+    canvas_size = (DS_WIDTH * scale, DS_HEIGHT * scale)
+    session_strokes = [parse_strokes(f) for f in frames]
 
-    for i, coords_string in enumerate(frames):
+    # One crop box for the whole session: no empty space around the drawing,
+    # so its lowest point (the feet) touches the bottom edge.
+    points = [p for strokes in session_strokes for stroke in strokes for p in stroke]
+    crop = None
+    if points:
+        padding = scale * 2
+        crop = (
+            max(0, min(x for x, _ in points) * scale - padding),
+            max(0, min(y for _, y in points) * scale - padding),
+            min(canvas_size[0], max(x for x, _ in points) * scale + padding),
+            min(canvas_size[1], max(y for _, y in points) * scale + padding),
+        )
+
+    generated_files = []
+    for i, strokes in enumerate(session_strokes):
         img = Image.new("RGBA", canvas_size, (255, 255, 255, 0))
         draw = ImageDraw.Draw(img)
-        points = []
-        
-        # Track boundaries to crop the "floating" empty space
-        min_x, min_y = canvas_size[0], canvas_size[1]
-        max_x, max_y = 0, 0
 
-        for pair in coords_string.split(';'):
-            pair = pair.strip()
-            if ',' in pair:
-                try:
-                    x, y = map(int, pair.split(','))
-                    if x <= 1 and y <= 1: continue
-                    px, py = x * scale, y * scale
-                    points.append((px, py))
-                    # Update bounds
-                    min_x, min_y = min(min_x, px), min(min_y, py)
-                    max_x, max_y = max(max_x, px), max(max_y, py)
-                except (ValueError, TypeError):
-                    continue
-
-        if len(points) > 1:
-            for j in range(len(points) - 1):
-                p1, p2 = points[j], points[j+1]
+        for stroke in strokes:
+            scaled = [(x * scale, y * scale) for x, y in stroke]
+            if len(scaled) == 1:
+                # A tap: the DS draws a dot.
+                px, py = scaled[0]
+                r = scale / 2
+                draw.ellipse([px - r, py - r, px + r, py + r], fill="black")
+                continue
+            for p1, p2 in zip(scaled, scaled[1:]):
                 dist = math.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
                 if dist < (30 * scale):
                     draw.line([p1, p2], fill="black", width=scale, joint="curve")
 
-        # CROP FIX: Remove empty space so feet touch the ground
-        if points:
-            padding = scale * 2
-            left = max(0, min_x - padding)
-            top = max(0, min_y - padding)
-            right = min(canvas_size[0], max_x + padding)
-            bottom = min(canvas_size[1], max_y + padding)
-            img = img.crop((left, top, right, bottom))
+        if crop:
+            img = img.crop(crop)
 
         filename = f"{session_id}_frame_{i}.png"
         full_path = os.path.join(output_dir, filename)

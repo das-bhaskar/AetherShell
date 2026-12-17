@@ -239,7 +239,8 @@ if online:
         info = f.read().replace("\r\n", "\n")
     qr_rows = [l for l in info.splitlines() if "█" in l]
     check("first-run: CONNECTION_INFO.txt has the DS settings, iPhone URL, ID and QR code",
-          "SERVER_HOST=fakeabc123.ngrok-free.app\nSCHEME=http\nSERVER_PORT=80\n" in info
+          "SERVER_HOST=fakeabc123.ngrok-free.app\nSERVER_PORT=80\n" in info
+          and "press SELECT and type: fakeabc123\n" in info
           and "URL: https://fake-quiet-test-words.trycloudflare.com" in info
           and "ID:  fake-quiet-test-words" in info and len(qr_rows) >= 20, f"{len(qr_rows)} QR rows")
 
