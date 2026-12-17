@@ -2,7 +2,7 @@ import SwiftUI
 import AVFoundation
 
 struct ConnectView: View {
-    // We only store the 'middle part' in this state variable
+    // The tunnel ID the hub prints, such as quiet-test-words.
     @State private var tunnelID: String = ""
     @State private var sessionID: String = ""
     @State private var isConnected: Bool = false
@@ -10,15 +10,10 @@ struct ConnectView: View {
     @State private var isShowingScanner = false
     @State private var errorMessage: String?
 
-    // Computed property to build the final URL
-    private var fullBaseURL: String {
-        let cleaned = tunnelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if cleaned.isEmpty { return "" }
-        return "https://\(cleaned).trycloudflare.com"
-    }
+    private var client: HubClient? { HubClient.forTunnel(tunnelID) }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 25) {
                 Spacer().frame(height: 20)
                 
@@ -74,7 +69,7 @@ struct ConnectView: View {
                         
                         Button(action: {
                             self.sessionID = ""
-                            findActiveSession()
+                            Task { await findActiveSession() }
                         }) {
                             Text("Refresh Session")
                                 .font(.footnote)
@@ -98,7 +93,7 @@ struct ConnectView: View {
 
                 Button(action: {
                     if sessionID.isEmpty {
-                        findActiveSession()
+                        Task { await findActiveSession() }
                     } else {
                         isConnected = true
                     }
@@ -117,48 +112,42 @@ struct ConnectView: View {
                 
                 Spacer().frame(height: 20)
             }
-            .navigationTitle("")
-            .navigationBarHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isShowingScanner) {
                 ScannerView(scannedCode: $tunnelID)
             }
-            .background(
-                NavigationLink(
-                    destination: FrameViewerView(baseURL: fullBaseURL, sessionID: sessionID),
-                    isActive: $isConnected,
-                    label: { EmptyView() }
-                )
-            )
+            .navigationDestination(isPresented: $isConnected) {
+                if let client {
+                    FrameViewerView(client: client, sessionID: sessionID)
+                }
+            }
+            .onChange(of: tunnelID) {
+                // A session found through another tunnel belongs to another hub.
+                sessionID = ""
+                errorMessage = nil
+            }
         }
     }
 
-    func findActiveSession() {
-        guard !fullBaseURL.isEmpty, let url = URL(string: "\(fullBaseURL)/session/latest") else {
-            errorMessage = "Please enter a valid Tunnel ID"
+    private func findActiveSession() async {
+        guard let client else {
+            errorMessage = "Enter the tunnel ID the hub printed, such as quiet-test-words, or scan its QR code."
             return
         }
 
         isSearching = true
         errorMessage = nil
+        defer { isSearching = false }
 
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            DispatchQueue.main.async {
-                isSearching = false
-                if let error = error {
-                    errorMessage = "Server unreachable. Check Tunnel ID."
-                    return
-                }
-
-                if let data = data, let id = String(data: data, encoding: .utf8) {
-                    let cleanedID = id.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if cleanedID.isEmpty || cleanedID == "NONE" {
-                        errorMessage = "Tunnel found, but no active game session."
-                    } else {
-                        self.sessionID = cleanedID
-                    }
-                }
+        do {
+            if let id = try await client.latestSession() {
+                sessionID = id
+            } else {
+                errorMessage = "The hub is running, but has no session yet. Press Y on the DS to start one."
             }
-        }.resume()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 }
 

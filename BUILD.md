@@ -98,8 +98,8 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 
 1. Start `aethershell.nds` from your launcher. The top screen shows the controls once the DSi has joined the Wi-Fi network.
 2. Press **Y** to start a new session.
-3. Draw on the bottom screen, then press **A** to send the drawing. Repeat for each drawing, up to 100; each becomes one frame of the animation. The current iPhone app shows the first 50 (#90).
-4. Press **X** to finish. The hub renders the frames and the iPhone app shows the animation in AR.
+3. Draw on the bottom screen, then press **A** to send the drawing. Repeat for each drawing, up to 100; each becomes one frame of the animation.
+4. Press **X** to finish. The hub renders the frames and the iPhone app shows the animation in AR, with Gemini's description. The app can be opened before X is pressed: it waits for the session to finish.
 
 ## Optional: AI descriptions with Gemini
 
@@ -109,7 +109,7 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 
 ## Building the iOS app
 
-Users install the app from the App Store. To work on it, you need a Mac with Xcode 26.2 or newer. Open `iAetherShell/iAetherShell.xcodeproj`, select your own team under Signing & Capabilities, and run it on a physical iPhone or iPad: the AR view needs a camera.
+Users install the app from the App Store. To work on it, you need a Mac with Xcode 26.2 or newer. Open `iAetherShell/iAetherShell.xcodeproj`, select your own team under Signing & Capabilities, and run it on a physical iPhone or iPad: the AR view needs a camera. In the simulator, where AR is not available, the app plays the animation flat instead. Debug builds also accept `localhost:<port>` as the tunnel ID, to reach a hub on the same Mac without a tunnel, for example `localhost:8443`.
 
 ## Troubleshooting
 
