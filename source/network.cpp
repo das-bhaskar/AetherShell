@@ -196,11 +196,14 @@ HttpResponse httpRequest(const AppConfig &config, const char *method, const char
     if (config.port != 80)
         request += ":" + std::to_string(config.port);
     request += "\r\n";
+    if (!config.key.empty())
+        request += "Authorization: Bearer " + config.key + "\r\n";
     if (!body.empty())
-    {
         request += "Content-Type: text/plain\r\n";
+    // A POST always says how long its body is, even when it has none: some
+    // proxies refuse a POST without a length.
+    if (!body.empty() || strcmp(method, "POST") == 0)
         request += "Content-Length: " + std::to_string(body.size()) + "\r\n";
-    }
     request += "Connection: close\r\n\r\n";
     request += body;
 

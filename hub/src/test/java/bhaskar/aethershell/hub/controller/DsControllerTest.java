@@ -1,5 +1,6 @@
 package bhaskar.aethershell.hub.controller;
 
+import bhaskar.aethershell.hub.config.WithHubKey;
 import bhaskar.aethershell.hub.service.FrameFormat;
 import bhaskar.aethershell.hub.service.PythonBridgeService;
 import bhaskar.aethershell.hub.service.SessionStore;
@@ -30,10 +31,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Sessions are started through the store rather than GET /session/new, which
+// Sessions are started through the store rather than POST /session/new, which
 // deletes the images in hub/static/output. Each test gets a fresh SessionStore.
 @WebMvcTest(DsController.class)
-@Import(SessionStore.class)
+@Import({SessionStore.class, WithHubKey.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class DsControllerTest {
 
@@ -102,11 +103,11 @@ class DsControllerTest {
         assertThat(sessions.currentSnapshot().frames()).hasSize(SessionStore.MAX_FRAMES_PER_SESSION);
     }
 
-    // ---------------------------------------------------------------- GET /session/done
+    // ---------------------------------------------------------------- POST /session/done
 
     @Test
     void finishingWithoutASessionIsRefused() throws Exception {
-        mvc.perform(get("/session/done")).andExpect(status().isConflict())
+        mvc.perform(post("/session/done")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value("error"))
                 .andExpect(jsonPath("$.error").value("No session"));
     }
@@ -114,7 +115,7 @@ class DsControllerTest {
     @Test
     void finishingASessionWithNoFramesIsRefusedWithoutCallingTheWorker() throws Exception {
         sessions.startSession();
-        mvc.perform(get("/session/done")).andExpect(status().isConflict())
+        mvc.perform(post("/session/done")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("The session has no frames"));
         verifyNoInteractions(pythonBridge);
     }
@@ -126,7 +127,7 @@ class DsControllerTest {
         Map<String, Object> result = Map.of("status", "success", "ai_description", "A", "images", List.of(id + "_frame_0.png"));
         when(pythonBridge.callPythonWorker(id, List.of("10,10;"))).thenReturn(result);
 
-        String done = mvc.perform(get("/session/done")).andExpect(status().isOk())
+        String done = mvc.perform(post("/session/done")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("success"))
                 .andReturn().getResponse().getContentAsString();
         mvc.perform(get("/session/results/" + id)).andExpect(status().isOk()).andExpect(content().json(done, JsonCompareMode.STRICT));
@@ -139,7 +140,7 @@ class DsControllerTest {
         when(pythonBridge.callPythonWorker(any(), any())).thenThrow(new WorkerException(
                 WorkerException.Reason.TIMEOUT, "The vision worker did not answer within 60 seconds", null));
 
-        mvc.perform(get("/session/done")).andExpect(status().isGatewayTimeout())
+        mvc.perform(post("/session/done")).andExpect(status().isGatewayTimeout())
                 .andExpect(jsonPath("$.status").value("error"))
                 .andExpect(jsonPath("$.error").value("The vision worker did not answer within 60 seconds"));
         mvc.perform(get("/session/results/" + id)).andExpect(status().isOk())

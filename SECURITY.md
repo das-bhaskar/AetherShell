@@ -13,11 +13,11 @@ Only the latest code on `main` is supported.
 The following are known and documented. They are tracked publicly, so they do not need a private report, but proposals to address them are welcome in their issues.
 
 - **Unencrypted DS connection.** Traffic between the DS and the hub is plain HTTP over the public internet, because the DS cannot use TLS. Treat everything sent from the DS as public. [ARCHITECTURE.md](ARCHITECTURE.md) explains why this cannot change.
-- **No authentication.** The hub's endpoints accept requests from anyone who knows a tunnel address while the hub is running (#98). Tunnel addresses are random and change on every start, which limits but does not remove this exposure.
-- **Further hardening.** Remaining work, such as moving the requests that start and finish a session from GET to POST (#100), is tracked under #58.
+- **The hub's key is sent in the clear by the DS.** Every request must carry the hub's key, which keeps out anyone who only knows a tunnel address. The DS sends it over plain HTTP, so someone who can watch that traffic can read the key and use it. See [ARCHITECTURE.md](ARCHITECTURE.md#security-posture).
 
 ## Keeping your setup safe
 
 - Stop the hub (Ctrl+C in the launcher window) when you are not using it. This closes both tunnels.
 - Turn off the open Wi-Fi network you use for the DSi when you are done.
+- Do not share `hub/aethershell-key.txt` or `CONNECTION_INFO.txt`. If the hub's key may have been exposed, stop the hub, delete `aethershell-key.txt`, start the hub again, and enter the new key on the DS (SELECT) and in the iPhone app (scan the new QR code).
 - Keep your Gemini API key in `.env`, which git ignores, and never commit or share it. If it may have been exposed, revoke it in Google AI Studio and create a new one.

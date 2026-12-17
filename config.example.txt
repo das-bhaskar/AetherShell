@@ -1,10 +1,13 @@
 # AetherShell - Nintendo DS configuration
 # Copy this file to the ROOT of your SD card and rename it to config.txt.
-# You can also skip this file: the DS asks for the address and creates it.
-# Only the two keys below are read by the DS. Lines starting with # are ignored.
+# You can also skip this file: the DS asks for the address and key and creates it.
+# Only the settings below are read by the DS. Lines starting with # are ignored.
 #
 # SERVER_HOST: the ngrok hostname the hub prints at startup, WITHOUT http://
 #              (ends in .ngrok-free.app or .ngrok-free.dev)
 # SERVER_PORT: always 80 - the DS cannot use HTTPS
+# SERVER_KEY:  the key the hub prints as SERVER_KEY. It stays the same when the
+#              hub restarts. Left empty, the DS asks for it.
 SERVER_HOST=YOUR-SUBDOMAIN.ngrok-free.app
 SERVER_PORT=80
+SERVER_KEY=

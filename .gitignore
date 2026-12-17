@@ -5,6 +5,7 @@
 # Secrets and per-user configuration - never commit these
 # ---------------------------------------------------------------------------
 .env
+aethershell-key.txt
 config.txt
 settings.txt
 secrets/
