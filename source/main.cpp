@@ -50,7 +50,14 @@ int main(void)
 {
     setupScreens();
     AppConfig config;
-    loadConfig(config);
+    std::string configError;
+    if (!loadConfig(config, configError))
+    {
+        // Without a usable config.txt there is no server to send to: say why and stop.
+        printf("\n%s\n\nFix config.txt on the SD card, then restart the app.", configError.c_str());
+        while (1)
+            swiWaitForVBlank();
+    }
     initWifi();
 
     while (1)

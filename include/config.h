@@ -3,9 +3,8 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
 
-// Structure for the pixel coordinates
+// A touch point on the bottom screen. {255, 255} marks a pen lift.
 struct Point
 {
     uint8_t x;
@@ -15,9 +14,12 @@ struct Point
 struct AppConfig
 {
     std::string host;
-    int port;
+    int port = 80;
 };
 
-bool loadConfig(AppConfig &config);
+// Reads SERVER_HOST and SERVER_PORT from config.txt on the SD card. Returns
+// false, with a message for the user in `error`, if the file is missing or a
+// value is unusable.
+bool loadConfig(AppConfig &config, std::string &error);
 
 #endif
