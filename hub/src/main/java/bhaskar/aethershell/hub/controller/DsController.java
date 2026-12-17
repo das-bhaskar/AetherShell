@@ -3,6 +3,7 @@ package bhaskar.aethershell.hub.controller;
 import bhaskar.aethershell.hub.service.FrameFormat;
 import bhaskar.aethershell.hub.service.PythonBridgeService;
 import bhaskar.aethershell.hub.service.SessionStore;
+import bhaskar.aethershell.hub.service.WorkerException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -101,12 +103,32 @@ public class DsController {
     }
 
     @GetMapping("/done")
-    public Map<String, Object> finalizeSession() {
+    public ResponseEntity<Map<String, Object>> finalizeSession() {
         SessionStore.Snapshot session = sessions.currentSnapshot();
-        if (session == null) return Collections.singletonMap("error", "No session");
-        Map<String, Object> result = pythonBridge.callPythonWorker(session.id(), session.frames());
-        if (result != null) sessions.putResult(session.id(), result);
-        return result;
+        if (session == null) return error(HttpStatus.CONFLICT, "No session");
+        if (session.frames().isEmpty()) return error(HttpStatus.CONFLICT, "The session has no frames");
+
+        try {
+            Map<String, Object> result = pythonBridge.callPythonWorker(session.id(), session.frames());
+            sessions.putResult(session.id(), result);
+            return ResponseEntity.ok(result);
+        } catch (WorkerException e) {
+            // Recorded so that /session/results reports the failure instead of "processing".
+            Map<String, Object> failure = errorBody(e.getMessage());
+            sessions.putResult(session.id(), failure);
+            return ResponseEntity.status(e.reason().status()).body(failure);
+        }
+    }
+
+    private static ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(errorBody(message));
+    }
+
+    private static Map<String, Object> errorBody(String message) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", "error");
+        body.put("error", message);
+        return body;
     }
 
     @GetMapping("/results/{id}")

@@ -4,6 +4,7 @@ import bhaskar.aethershell.hub.service.FrameFormat;
 import bhaskar.aethershell.hub.service.PythonBridgeService;
 import bhaskar.aethershell.hub.service.SessionStore;
 import bhaskar.aethershell.hub.service.TunnelManager;
+import bhaskar.aethershell.hub.service.WorkerException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -15,9 +16,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Sessions are started through the store rather than GET /session/new, which
@@ -90,6 +99,56 @@ class DsControllerTest {
         }
         postFrame("1,1;").andExpect(status().isConflict());
         assertThat(sessions.currentSnapshot().frames()).hasSize(SessionStore.MAX_FRAMES_PER_SESSION);
+    }
+
+    // ---------------------------------------------------------------- GET /session/done
+
+    @Test
+    void finishingWithoutASessionIsRefused() throws Exception {
+        mvc.perform(get("/session/done")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.error").value("No session"));
+    }
+
+    @Test
+    void finishingASessionWithNoFramesIsRefusedWithoutCallingTheWorker() throws Exception {
+        sessions.startSession();
+        mvc.perform(get("/session/done")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("The session has no frames"));
+        verifyNoInteractions(pythonBridge);
+    }
+
+    @Test
+    void aFinishedSessionReturnsAndKeepsTheWorkersResult() throws Exception {
+        String id = sessions.startSession();
+        sessions.addFrame("10,10;");
+        Map<String, Object> result = Map.of("status", "success", "ai_description", "A", "images", List.of(id + "_frame_0.png"));
+        when(pythonBridge.callPythonWorker(id, List.of("10,10;"))).thenReturn(result);
+
+        String done = mvc.perform(get("/session/done")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(get("/session/results/" + id)).andExpect(status().isOk()).andExpect(content().json(done, true));
+    }
+
+    @Test
+    void aWorkerFailureIsAnErrorStatusAndIsRecordedAsTheResult() throws Exception {
+        String id = sessions.startSession();
+        sessions.addFrame("10,10;");
+        when(pythonBridge.callPythonWorker(any(), any())).thenThrow(new WorkerException(
+                WorkerException.Reason.TIMEOUT, "The vision worker did not answer within 60 seconds", null));
+
+        mvc.perform(get("/session/done")).andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.status").value("error"))
+                .andExpect(jsonPath("$.error").value("The vision worker did not answer within 60 seconds"));
+        mvc.perform(get("/session/results/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("error"));
+    }
+
+    @Test
+    void anUnfinishedSessionIsStillReportedAsProcessing() throws Exception {
+        String id = sessions.startSession();
+        mvc.perform(get("/session/results/" + id)).andExpect(content().json("{\"status\":\"processing\"}", true));
     }
 
     private ResultActions postFrame(String body) throws Exception {
