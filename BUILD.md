@@ -98,7 +98,7 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 
 1. Start `aethershell.nds` from your launcher. The top screen shows the controls once the DSi has joined the Wi-Fi network.
 2. Press **Y** to start a new session.
-3. Draw on the bottom screen, then press **A** to send the drawing. Repeat for as many drawings as you like; each becomes one frame of the animation.
+3. Draw on the bottom screen, then press **A** to send the drawing. Repeat for each drawing, up to 100; each becomes one frame of the animation. The current iPhone app shows the first 50 (#90).
 4. Press **X** to finish. The hub renders the frames and the iPhone app shows the animation in AR.
 
 ## Optional: AI descriptions with Gemini

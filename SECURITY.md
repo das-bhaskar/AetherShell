@@ -14,7 +14,7 @@ The following are known and documented. They are tracked publicly, so they do no
 
 - **Unencrypted DS connection.** Traffic between the DS and the hub is plain HTTP over the public internet, because the DS cannot use TLS. Treat everything sent from the DS as public. [ARCHITECTURE.md](ARCHITECTURE.md) explains why this cannot change.
 - **No authentication.** The hub's endpoints accept requests from anyone who knows a tunnel address while the hub is running (#98). Tunnel addresses are random and change on every start, which limits but does not remove this exposure.
-- **Further hardening.** Input validation, request limits, CORS and resource cleanup are tracked under #58.
+- **Further hardening.** Remaining work, such as moving the requests that start and finish a session from GET to POST (#100), is tracked under #58.
 
 ## Keeping your setup safe
 
