@@ -88,7 +88,7 @@ This produces `aethershell.nds`. The build is reproducible: the toolchain below 
 
 1. **Wi-Fi.** The DSi cannot join networks protected with WPA2 or WPA3 from this app. Use a network without a password; a phone hotspot with security set to none is the easiest. In the DSi's System Settings, under Internet > Connection Settings, set up one of Connections 1 to 3 for that network. Turn the open network off when you are done.
 2. **Copy the app.** Copy `aethershell.nds` to the SD card, in the folder your launcher lists ROMs from (TWiLight Menu++ users often use `/roms/nds/`).
-3. **Configure it.** Copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt`, and replace its `SERVER_HOST` line with the one the hub printed. `SERVER_PORT` stays `80`. Pasting all of the lines the hub prints also works; the DS ignores the `SCHEME` line.
+3. **Configure it.** Copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt`, and replace its `SERVER_HOST` line with the one the hub printed. `SERVER_PORT` stays `80`. Pasting both lines the hub prints also works.
 
 ## 5. Connect the iPhone
 
