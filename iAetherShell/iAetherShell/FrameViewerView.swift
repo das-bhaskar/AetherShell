@@ -30,7 +30,7 @@ struct FrameViewerView: View {
             } else {
                 // THE AR WORLD
                 // This replaces the old 2D Image logic
-                ARContainer(frames: $frames)
+                ARContainer(frames: frames)
                     .edgesIgnoringSafeArea(.all)
                 
                 // UI Overlay

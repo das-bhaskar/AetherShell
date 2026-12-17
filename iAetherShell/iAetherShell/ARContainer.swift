@@ -3,104 +3,152 @@ import ARKit
 import SceneKit
 
 struct ARContainer: UIViewRepresentable {
-    @Binding var frames: [UIImage]
+    let frames: [UIImage]
+
+    /// How long each frame is shown.
+    static let frameInterval: TimeInterval = 0.1
 
     func makeUIView(context: Context) -> ARSCNView {
         let arView = ARSCNView()
+        arView.delegate = context.coordinator
+        context.coordinator.sceneView = arView
+        context.coordinator.frames = frames
+
+        // Dragging moves the drawing to the surface under the finger.
+        let panGesture = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        arView.addGestureRecognizer(panGesture)
+
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = .horizontal
         arView.session.run(config)
-        
-        arView.delegate = context.coordinator
-        context.coordinator.sceneView = arView
-        
-        // Add Drag Gesture to move the object
-        let panGesture = UIPanGestureRecognizer(target: context.coordinator, action: #selector(context.coordinator.handlePan(_:)))
-        arView.addGestureRecognizer(panGesture)
-        
+
         context.coordinator.startFallbackTimer()
         return arView
     }
 
-    func updateUIView(_ uiView: ARSCNView, context: Context) {}
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
+    func updateUIView(_ uiView: ARSCNView, context: Context) {
+        context.coordinator.frames = frames
     }
 
-    class Coordinator: NSObject, ARSCNViewDelegate {
-        var parent: ARContainer
-        var sceneView: ARSCNView?
-        var houseNode: SCNNode? // Store reference to our drawing
-        var isPlaced = false
-        
-        init(_ parent: ARContainer) {
-            self.parent = parent
-        }
+    /// Stops the animation and the camera when the view is closed.
+    static func dismantleUIView(_ uiView: ARSCNView, coordinator: Coordinator) {
+        coordinator.stop()
+        uiView.session.pause()
+    }
 
-        func startFallbackTimer() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-                if !self.isPlaced { self.placeInAir() }
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    final class Coordinator: NSObject, ARSCNViewDelegate {
+        var frames: [UIImage] = []
+        weak var sceneView: ARSCNView?
+
+        private var drawingNode: SCNNode?
+        private var isPlaced = false
+        private var frameIndex = 0
+        private var animationTimer: Timer?
+        private var fallbackTask: Task<Void, Never>?
+
+        /// The drawing's longer side, in metres.
+        private static let size: CGFloat = 0.4
+
+        /// If no table has been found after three seconds, the drawing is
+        /// placed in the air in front of the camera.
+        func startFallbackTimer(after delay: Duration = .seconds(3)) {
+            fallbackTask?.cancel()
+            fallbackTask = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                self?.placeInAir()
             }
         }
 
-        func renderer(_ renderer: SCNSceneRenderer, didAdd node: SCNNode, for anchor: ARAnchor) {
-            guard !isPlaced, anchor is ARPlaneAnchor else { return }
-            isPlaced = true
-            addHouse(to: node)
+        func stop() {
+            animationTimer?.invalidate()
+            animationTimer = nil
+            fallbackTask?.cancel()
+            fallbackTask = nil
         }
 
-        func placeInAir() {
-            guard !isPlaced, let sceneView = sceneView else { return }
-            isPlaced = true
-            let node = SCNNode()
-            var translation = matrix_identity_float4x4
-            translation.columns.3.z = -0.5 // 50cm away
-            if let cameraTransform = sceneView.session.currentFrame?.camera.transform {
-                node.simdTransform = matrix_multiply(cameraTransform, translation)
+        // Called on SceneKit's rendering thread.
+        nonisolated func renderer(_ renderer: SCNSceneRenderer, didAdd node: SCNNode, for anchor: ARAnchor) {
+            guard anchor is ARPlaneAnchor else { return }
+            let point = anchor.transform.columns.3
+            Task { @MainActor [weak self] in
+                self?.place(at: SIMD3(point.x, point.y, point.z), onSurface: true)
             }
+        }
+
+        private func placeInAir() {
+            guard !isPlaced else { return }
+            guard let camera = sceneView?.session.currentFrame?.camera.transform else {
+                // Tracking has not started yet.
+                startFallbackTimer(after: .seconds(1))
+                return
+            }
+            var ahead = matrix_identity_float4x4
+            ahead.columns.3.z = -0.5 // 50 cm in front of the camera
+            let point = matrix_multiply(camera, ahead).columns.3
+            place(at: SIMD3(point.x, point.y, point.z), onSurface: false)
+        }
+
+        /// Adds the drawing at `point`; on a surface, it stands on it.
+        private func place(at point: SIMD3<Float>, onSurface: Bool) {
+            guard !isPlaced, let sceneView, let first = frames.first else { return }
+            isPlaced = true
+            fallbackTask?.cancel()
+
+            // A thin card with the drawing's proportions. All frames of a
+            // session are cropped alike, so the first frame's size applies.
+            let width: CGFloat, height: CGFloat
+            if first.size.width >= first.size.height {
+                width = Self.size
+                height = Self.size * first.size.height / max(first.size.width, 1)
+            } else {
+                width = Self.size * first.size.width / max(first.size.height, 1)
+                height = Self.size
+            }
+            let node = SCNNode(geometry: SCNBox(width: width, height: height, length: 0.01, chamferRadius: 0))
+            node.simdWorldPosition = onSurface ? point + SIMD3(0, Float(height) / 2, 0) : point
+
+            // Upright, and turned about the vertical axis to face the viewer
+            // whichever way the device is held.
+            let facing = SCNBillboardConstraint()
+            facing.freeAxes = .Y
+            node.constraints = [facing]
+
             sceneView.scene.rootNode.addChildNode(node)
-            addHouse(to: node)
+            drawingNode = node
+
+            showNextFrame()
+            animationTimer = Timer.scheduledTimer(withTimeInterval: ARContainer.frameInterval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.showNextFrame() }
+            }
         }
 
-        func addHouse(to rootNode: SCNNode) {
-            // 1. Swap Plane for a Box so it has "Depth" (0.01m = 1cm thick)
-            // Increased size to 0.4 (40cm) so it's easier to see on 12 Mini
-            let box = SCNBox(width: 0.4, height: 0.4, length: 0.01, chamferRadius: 0)
-            let node = SCNNode(geometry: box)
-            
-            // 2. Fix Rotation: Make it stand upright and face the user
-            node.eulerAngles.x = 0          // Keeps it vertical
-            node.eulerAngles.z = .pi / 2    // Rotates it 90 degrees counter-clockwise to stand it up
-            
-            rootNode.addChildNode(node)
-            self.houseNode = node
-            animate(node: node)
+        /// Shows the current frame, starting with the first, then moves on.
+        private func showNextFrame() {
+            guard let node = drawingNode, !frames.isEmpty else { return }
+            if frameIndex >= frames.count { frameIndex = 0 }
+            node.geometry?.firstMaterial?.diffuse.contents = frames[frameIndex]
+            frameIndex = (frameIndex + 1) % frames.count
         }
 
-        // 3. Drag Logic: Moves the object where you touch the screen
         @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
-            guard let sceneView = sceneView, let node = houseNode else { return }
+            guard let sceneView, let node = drawingNode, let box = node.geometry as? SCNBox else { return }
             let location = gesture.location(in: sceneView)
-            
-            // Raycast to find where the touch hits in 3D space
-            if let query = sceneView.raycastQuery(from: location, allowing: .estimatedPlane, alignment: .any) {
-                let results = sceneView.session.raycast(query)
-                if let firstResult = results.first {
-                    node.simdWorldTransform = firstResult.worldTransform
-                }
-            }
-        }
 
-        func animate(node: SCNNode) {
-            var index = 0
-            Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-                if !self.parent.frames.isEmpty {
-                    index = (index + 1) % self.parent.frames.count
-                    // Apply frame to front, back, and sides of the "box"
-                    node.geometry?.firstMaterial?.diffuse.contents = self.parent.frames[index]
-                }
+            // Raycast to find where the touch meets a surface.
+            guard let query = sceneView.raycastQuery(from: location, allowing: .estimatedPlane, alignment: .any),
+                  let hit = sceneView.session.raycast(query).first
+            else { return }
+            let point = hit.worldTransform.columns.3
+            var position = SIMD3(point.x, point.y, point.z)
+            if hit.targetAlignment == .horizontal {
+                position.y += Float(box.height) / 2 // stand on it
             }
+            node.simdWorldPosition = position
         }
     }
 }
