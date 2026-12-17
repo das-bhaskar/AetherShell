@@ -34,38 +34,10 @@ public class DsController {
     public void initHub() {
         System.out.println("\n--- AETHERSHELL HUB STARTING ---");
 
-        // 1. Setup Python Sandbox & Run Worker (Safe for Users)
-        //setupAndRunPython();
-
-        // 2. Launch Tunnels (Handles local binaries or system brew)
+        // Launch Tunnels (Handles local binaries or system brew)
         startTunnel("cloudflared", "tunnel", "--url", "http://localhost:8443");
         startTunnel("ngrok", "http", "8080", "--scheme", "http", "--log=stdout");    }
 
- /*   private void setupAndRunPython() {
-        new Thread(() -> {
-            try {
-                String root = System.getProperty("user.dir");
-                // Check if we are in "Release Mode" (executable exists)
-                // or "Dev Mode" (app.py exists)
-                File visionEngine = new File(root, "vision_engine");
-                File pythonScript = new File(root, "app.py");
-
-                if (visionEngine.exists()) {
-                    System.out.println("[SYSTEM] Portable Vision Engine detected. Launching...");
-                    new ProcessBuilder("./vision_engine").inheritIO().start();
-                } else if (pythonScript.exists()) {
-                    System.out.println("[SYSTEM] Dev mode detected. Running app.py...");
-//f0r development
-                    new ProcessBuilder("python3", "app.py").inheritIO().start();
-                } else {
-                    System.err.println("[ERROR] No Python worker found (checked for vision_engine and app.py)");
-                }
-            } catch (Exception e) {
-                System.err.println("[ERROR] Python Startup Failed: " + e.getMessage());
-            }
-        }).start();
-    }
-*/
     private void startTunnel(String binName, String... args) {
         new Thread(() -> {
             try {
