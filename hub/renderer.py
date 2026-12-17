@@ -1,10 +1,23 @@
 #renderer.py
 
 import math
+import re
 from PIL import Image, ImageDraw
 import os
 
+# The hub's session IDs are the first eight hex characters of a UUID. Anything
+# else is refused, so a session ID can never form a path outside output_dir.
+SESSION_ID = re.compile(r"[a-f0-9]{8}")
+
+
+def is_valid_session_id(session_id):
+    return isinstance(session_id, str) and SESSION_ID.fullmatch(session_id) is not None
+
+
 def draw_frame(session_id, frames, output_dir, scale=8):
+    if not is_valid_session_id(session_id):
+        raise ValueError("invalid session_id")
+
     generated_files = []
     orig_w, orig_h = 256, 192
     canvas_size = (orig_w * scale, orig_h * scale)
