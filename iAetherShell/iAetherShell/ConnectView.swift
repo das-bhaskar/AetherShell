@@ -2,7 +2,7 @@ import SwiftUI
 import AVFoundation
 
 struct ConnectView: View {
-    // We only store the 'middle part' in this state variable
+    // The tunnel ID the hub prints, such as quiet-test-words.
     @State private var tunnelID: String = ""
     @State private var sessionID: String = ""
     @State private var isConnected: Bool = false
@@ -10,15 +10,10 @@ struct ConnectView: View {
     @State private var isShowingScanner = false
     @State private var errorMessage: String?
 
-    // Computed property to build the final URL
-    private var fullBaseURL: String {
-        let cleaned = tunnelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if cleaned.isEmpty { return "" }
-        return "https://\(cleaned).trycloudflare.com"
-    }
+    private var client: HubClient? { HubClient.forTunnel(tunnelID) }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 25) {
                 Spacer().frame(height: 20)
                 
@@ -74,7 +69,7 @@ struct ConnectView: View {
                         
                         Button(action: {
                             self.sessionID = ""
-                            findActiveSession()
+                            Task { await findActiveSession() }
                         }) {
                             Text("Refresh Session")
                                 .font(.footnote)
@@ -98,7 +93,7 @@ struct ConnectView: View {
 
                 Button(action: {
                     if sessionID.isEmpty {
-                        findActiveSession()
+                        Task { await findActiveSession() }
                     } else {
                         isConnected = true
                     }
@@ -117,55 +112,49 @@ struct ConnectView: View {
                 
                 Spacer().frame(height: 20)
             }
-            .navigationTitle("")
-            .navigationBarHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isShowingScanner) {
                 ScannerView(scannedCode: $tunnelID)
             }
-            .background(
-                NavigationLink(
-                    destination: FrameViewerView(baseURL: fullBaseURL, sessionID: sessionID),
-                    isActive: $isConnected,
-                    label: { EmptyView() }
-                )
-            )
+            .navigationDestination(isPresented: $isConnected) {
+                if let client {
+                    FrameViewerView(client: client, sessionID: sessionID)
+                }
+            }
+            .onChange(of: tunnelID) {
+                // A session found through another tunnel belongs to another hub.
+                sessionID = ""
+                errorMessage = nil
+            }
         }
     }
 
-    func findActiveSession() {
-        guard !fullBaseURL.isEmpty, let url = URL(string: "\(fullBaseURL)/session/latest") else {
-            errorMessage = "Please enter a valid Tunnel ID"
+    private func findActiveSession() async {
+        guard let client else {
+            errorMessage = "Enter the tunnel ID the hub printed, such as quiet-test-words, or scan its QR code."
             return
         }
 
         isSearching = true
         errorMessage = nil
+        defer { isSearching = false }
 
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            DispatchQueue.main.async {
-                isSearching = false
-                if let error = error {
-                    errorMessage = "Server unreachable. Check Tunnel ID."
-                    return
-                }
-
-                if let data = data, let id = String(data: data, encoding: .utf8) {
-                    let cleanedID = id.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if cleanedID.isEmpty || cleanedID == "NONE" {
-                        errorMessage = "Tunnel found, but no active game session."
-                    } else {
-                        self.sessionID = cleanedID
-                    }
-                }
+        do {
+            if let id = try await client.latestSession() {
+                sessionID = id
+            } else {
+                errorMessage = "The hub is running, but has no session yet. Press Y on the DS to start one."
             }
-        }.resume()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 }
 
 // MARK: - Simple QR Scanner View
 struct ScannerView: UIViewControllerRepresentable {
     @Binding var scannedCode: String
-    @Environment(\.presentationMode) var presentationMode
+    @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> ScannerViewController {
         let viewController = ScannerViewController()
@@ -188,7 +177,7 @@ struct ScannerView: UIViewControllerRepresentable {
 
         func didFindCode(_ code: String) {
             parent.scannedCode = code
-            parent.presentationMode.wrappedValue.dismiss()
+            parent.dismiss()
         }
     }
 }
@@ -200,48 +189,91 @@ protocol ScannerViewControllerDelegate: AnyObject {
 
 class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     weak var delegate: ScannerViewControllerDelegate?
-    var captureSession: AVCaptureSession!
-    var previewLayer: AVCaptureVideoPreviewLayer!
+    private let captureSession = AVCaptureSession()
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var isConfigured = false
+    private var hasFoundCode = false
+    // startRunning and stopRunning block until the camera has changed state,
+    // so they are called on this queue rather than the main thread.
+    private let sessionQueue = DispatchQueue(label: "ScannerViewController.session")
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        captureSession = AVCaptureSession()
 
-        guard let videoCaptureDevice = AVCaptureDevice.default(for: .video) else { return }
-        let videoInput: AVCaptureDeviceInput
-
-        do {
-            videoInput = try AVCaptureDeviceInput(device: videoCaptureDevice)
-        } catch { return }
-
-        if (captureSession.canAddInput(videoInput)) {
-            captureSession.addInput(videoInput)
-        } else { return }
+        guard let videoCaptureDevice = AVCaptureDevice.default(for: .video),
+              let videoInput = try? AVCaptureDeviceInput(device: videoCaptureDevice),
+              captureSession.canAddInput(videoInput)
+        else {
+            showMessage("The camera is not available. Allow camera access in Settings, or type the tunnel ID.")
+            return
+        }
+        captureSession.addInput(videoInput)
 
         let metadataOutput = AVCaptureMetadataOutput()
+        guard captureSession.canAddOutput(metadataOutput) else {
+            showMessage("The camera cannot read QR codes on this device. Type the tunnel ID instead.")
+            return
+        }
+        captureSession.addOutput(metadataOutput)
+        metadataOutput.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+        metadataOutput.metadataObjectTypes = [.qr]
 
-        if (captureSession.canAddOutput(metadataOutput)) {
-            captureSession.addOutput(metadataOutput)
-            metadataOutput.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
-            metadataOutput.metadataObjectTypes = [.qr]
-        } else { return }
-
-        previewLayer = AVCaptureVideoPreviewLayer(session: captureSession)
+        let previewLayer = AVCaptureVideoPreviewLayer(session: captureSession)
         previewLayer.frame = view.layer.bounds
         previewLayer.videoGravity = .resizeAspectFill
         view.layer.addSublayer(previewLayer)
+        self.previewLayer = previewLayer
+        isConfigured = true
+    }
 
-        captureSession.startRunning()
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.layer.bounds
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard isConfigured, !hasFoundCode else { return }
+        let session = captureSession
+        sessionQueue.async { session.startRunning() }
+    }
+
+    // Covers every way of closing the scanner, not only a successful scan.
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        stopCamera()
+    }
+
+    private func stopCamera() {
+        let session = captureSession
+        sessionQueue.async { session.stopRunning() }
+    }
+
+    private func showMessage(_ text: String) {
+        let label = UILabel()
+        label.text = text
+        label.textColor = .white
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+        ])
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        if let metadataObject = metadataObjects.first {
-            guard let readableObject = metadataObject as? AVMetadataMachineReadableCodeObject else { return }
-            guard let stringValue = readableObject.stringValue else { return }
-            AudioServicesPlaySystemSound(SystemSoundID(kSystemSoundID_Vibrate))
-            delegate?.didFindCode(stringValue)
-            captureSession.stopRunning()
-        }
+        // The camera can report the same code several times before it stops.
+        guard !hasFoundCode,
+              let readableObject = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+              let stringValue = readableObject.stringValue
+        else { return }
+        hasFoundCode = true
+        stopCamera()
+        AudioServicesPlaySystemSound(SystemSoundID(kSystemSoundID_Vibrate))
+        delegate?.didFindCode(stringValue)
     }
 }

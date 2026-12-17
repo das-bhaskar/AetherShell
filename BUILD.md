@@ -99,8 +99,8 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 1. Start `aethershell.nds` from your launcher. The top screen shows the saved server address: press **A** to use it, or **X** to type a new one with the on-screen keyboard. The short code the launcher printed is enough, such as `0d73f1232f32`: the DS adds the rest (`.ngrok-free.app` or `.ngrok-free.dev`) from the saved address. A full address also works. **SELECT** changes the address later.
 2. The DSi joins Wi-Fi using its saved connections, and the top screen shows `Wi-Fi: connected`. If it cannot connect, it says why; press **START** to try again.
 3. Press **Y** to start a new session. The top screen shows its ID.
-4. Draw on the bottom screen, then press **A** to send the drawing. The DS shows `Frame 1 stored` once the hub has it. Repeat for each drawing, up to 100; each becomes one frame of the animation. The current iPhone app shows the first 50 (#90). If the hub cannot be reached or refuses a frame, the DS says why and keeps the drawing, so you can send it again.
-5. Press **X** to finish. The DS waits while the hub renders the frames, up to a minute, then shows `Animation ready` and Gemini's description. Press **B** to stop waiting; the hub carries on. The iPhone app shows the animation in AR.
+4. Draw on the bottom screen, then press **A** to send the drawing. The DS shows `Frame 1 stored` once the hub has it. Repeat for each drawing, up to 100; each becomes one frame of the animation. If the hub cannot be reached or refuses a frame, the DS says why and keeps the drawing, so you can send it again.
+5. Press **X** to finish. The DS waits while the hub renders the frames, up to a minute, then shows `Animation ready` and Gemini's description. Press **B** to stop waiting; the hub carries on. The iPhone app shows the animation in AR, with Gemini's description. The app can be opened before X is pressed: it waits for the session to finish.
 
 ## Optional: AI descriptions with Gemini
 
@@ -110,7 +110,7 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 
 ## Building the iOS app
 
-Users install the app from the App Store. To work on it, you need a Mac with Xcode 26.2 or newer. Open `iAetherShell/iAetherShell.xcodeproj`, select your own team under Signing & Capabilities, and run it on a physical iPhone or iPad: the AR view needs a camera.
+Users install the app from the App Store. To work on it, you need a Mac with Xcode 26.2 or newer. Open `iAetherShell/iAetherShell.xcodeproj`, select your own team under Signing & Capabilities, and run it on a physical iPhone or iPad: the AR view needs a camera. In the simulator, where AR is not available, the app plays the animation flat instead. Debug builds also accept `localhost:<port>` as the tunnel ID, to reach a hub on the same Mac without a tunnel, for example `localhost:8443`.
 
 ## Troubleshooting
 
