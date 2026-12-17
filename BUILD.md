@@ -49,12 +49,12 @@ The launcher checks the prerequisites and tells you what is missing. The first r
 
 When the hub is ready, the launcher prints:
 
-- the DS's address: the lines for `config.txt` (`SERVER_HOST=...`), and the short code to type on the DS instead
-- a QR code for the iPhone app
+- the DS's address and the hub's key: the lines for `config.txt` (`SERVER_HOST=...`, `SERVER_KEY=...`), and the short code and key to type on the DS instead
+- a QR code for the iPhone app, which holds the tunnel ID and the key
 
 The same information is saved to `hub/CONNECTION_INFO.txt`. Leave the window open while you use AetherShell. Press Ctrl+C to stop it; this stops the hub, the worker and both tunnels.
 
-Each start creates new tunnel addresses, so the DS's address and the iPhone connection must be updated every time the hub restarts. On the DS, press SELECT and type the short code; the SD card can stay in the console. [ARCHITECTURE.md](ARCHITECTURE.md) explains why this cannot be avoided on the free plan.
+Each start creates new tunnel addresses, so the DS's address and the iPhone connection must be updated every time the hub restarts. On the DS, press SELECT and type the short code; the SD card can stay in the console. The key does not change: the hub creates it on its first start, saves it in `hub/aethershell-key.txt`, and uses it every time, so the DS and the iPhone only need it once. [ARCHITECTURE.md](ARCHITECTURE.md) explains why this cannot be avoided on the free plan.
 
 | Setting | Effect |
 |---|---|
@@ -88,15 +88,15 @@ This produces `aethershell.nds`. The build is reproducible: the toolchain below 
 
 1. **Wi-Fi.** The DSi cannot join networks protected with WPA2 or WPA3 from this app. Use a network without a password; a phone hotspot with security set to none is the easiest. In the DSi's System Settings, under Internet > Connection Settings, set up one of Connections 1 to 3 for that network. Turn the open network off when you are done.
 2. **Copy the app.** Copy `aethershell.nds` to the SD card, in the folder your launcher lists ROMs from (TWiLight Menu++ users often use `/roms/nds/`).
-3. **Configure it.** Either copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt` and replace its `SERVER_HOST` line with the one the hub printed (`SERVER_PORT` stays `80`), or skip this step and type the address on the DS the first time it starts. The DS saves what you type to `config.txt`.
+3. **Configure it.** Either copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt` and replace its `SERVER_HOST` and `SERVER_KEY` lines with the ones the hub printed (`SERVER_PORT` stays `80`), or skip this step and type the address and key on the DS the first time it starts. The DS saves what you type to `config.txt`.
 
 ## 5. Connect the iPhone
 
-Open the AetherShell app and scan the QR code shown by the launcher or saved in `hub/CONNECTION_INFO.txt`.
+Open the AetherShell app and scan the QR code shown by the launcher or saved in `hub/CONNECTION_INFO.txt`. It fills in the tunnel ID and the key, and the app remembers the key. Without a camera, type the ID and the key the launcher shows.
 
 ## 6. Draw
 
-1. Start `aethershell.nds` from your launcher. The top screen shows the saved server address: press **A** to use it, or **X** to type a new one with the on-screen keyboard. The short code the launcher printed is enough, such as `0d73f1232f32`: the DS adds the rest (`.ngrok-free.app` or `.ngrok-free.dev`) from the saved address. A full address also works. **SELECT** changes the address later.
+1. Start `aethershell.nds` from your launcher. The top screen shows the saved server address: press **A** to use it, or **X** to type a new one with the on-screen keyboard. The short code the launcher printed is enough, such as `0d73f1232f32`: the DS adds the rest (`.ngrok-free.app` or `.ngrok-free.dev`) from the saved address. A full address also works. The DS then asks for the hub's key if it does not have it yet. **SELECT** changes the address or key later; pressing Enter without typing keeps the saved one.
 2. The DSi joins Wi-Fi using its saved connections, and the top screen shows `Wi-Fi: connected`. If it cannot connect, it says why; press **START** to try again.
 3. Press **Y** to start a new session. The top screen shows its ID.
 4. Draw on the bottom screen, then press **A** to send the drawing. The DS shows `Frame 1 stored` once the hub has it. Repeat for each drawing, up to 100; each becomes one frame of the animation. If the hub cannot be reached or refuses a frame, the DS says why and keeps the drawing, so you can send it again.
@@ -121,6 +121,8 @@ Users install the app from the App Store. To work on it, you need a Mac with Xco
 | "cloudflared (the iPhone tunnel) did not report an address" | Check the computer's internet connection, then start again. |
 | The DS cannot connect to Wi-Fi | Check that the network has no password, is in range and is set up in Connections 1 to 3, then press START on the DS. |
 | The DS says `config.txt` was not found, or that a line in it is wrong | Press X and type the address, or put `config.txt` in the root of the SD card with a `SERVER_HOST` line holding only the hostname, such as `abcd-1234.ngrok-free.app`. |
+| The DS says the hub did not accept the key | The key on the DS does not match `SERVER_KEY` in the launcher's output. Press SELECT, press Enter to keep the address, and type the key. |
+| The iPhone app says the hub did not accept the key | Scan the QR code again, or type the key the launcher shows. |
 | The DS says it could not find the server, or that the server answered 404 | The DS still has the address from an earlier start. Press SELECT and type the short code the launcher printed. |
 | The DS says the server did not accept the connection, or that the hub did not answer | Check that the launcher is still running and that its tunnels started. |
 | Something else | Read `hub/logs/hub.log` and `hub/logs/worker.log`. |
