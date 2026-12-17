@@ -25,18 +25,35 @@ nonisolated struct SessionResult: Decodable, Sendable {
 /// Talks to the hub's iPhone port, through the cloudflared tunnel.
 nonisolated struct HubClient: Sendable {
     let baseURL: URL
+    /// Sent with every request; the hub refuses requests without it.
+    let key: String
+
+    /// Whether `key` can be the hub's key: 8 to 64 lowercase letters and digits.
+    static func isValidKey(_ key: String) -> Bool {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789")
+        return (8...64).contains(key.count) && key.allSatisfy(allowed.contains)
+    }
+
+    /// Splits the code in the hub's QR code, `<tunnel ID>#<key>`. Text without a
+    /// `#` is a tunnel ID alone.
+    static func splitCode(_ code: String) -> (tunnelID: String, key: String?) {
+        guard let hash = code.firstIndex(of: "#") else { return (code, nil) }
+        let key = code[code.index(after: hash)...].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return (String(code[..<hash]), key)
+    }
 
     /// The hub's address for a tunnel ID as the hub prints it, such as
     /// `quiet-test-words`, or for a full trycloudflare.com address. Nil if the
-    /// text cannot be either.
-    static func forTunnel(_ input: String) -> HubClient? {
+    /// text cannot be either, or if `key` is not a valid key.
+    static func forTunnel(_ input: String, key: String) -> HubClient? {
+        guard isValidKey(key) else { return nil }
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         #if DEBUG
         // Development builds can reach a hub on this Mac from the simulator,
         // for example with localhost:8443.
         if let url = URL(string: "http://\(text)"), url.port != nil, url.path.isEmpty,
            url.host == "localhost" || url.host == "127.0.0.1" {
-            return HubClient(baseURL: url)
+            return HubClient(baseURL: url, key: key)
         }
         #endif
         for scheme in ["https://", "http://"] where text.hasPrefix(scheme) {
@@ -50,7 +67,7 @@ nonisolated struct HubClient: Sendable {
               text.first != "-", text.last != "-",
               let url = URL(string: "https://\(text)\(domain)")
         else { return nil }
-        return HubClient(baseURL: url)
+        return HubClient(baseURL: url, key: key)
     }
 
     private static let session: URLSession = {
@@ -137,10 +154,12 @@ nonisolated struct HubClient: Sendable {
     private func get(_ components: [String]) async throws -> Data {
         var url = baseURL
         for component in components { url.append(component: component) }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await Self.session.data(from: url)
+            (data, response) = try await Self.session.data(for: request)
         } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
             throw HubError(describe(error))
@@ -172,6 +191,8 @@ nonisolated struct HubClient: Sendable {
             return "No hub is running at this tunnel ID. The ID changes every time the hub starts: scan the new QR code."
         case 502, 503, 504:
             return "The tunnel is running, but the hub behind it did not answer (HTTP \(status)). Check that the hub is running."
+        case 401:
+            return "The hub did not accept the key. Scan the hub's QR code again, or type the key it shows."
         case 404:
             return "The hub does not have it (HTTP 404). It may have started a new session."
         default:

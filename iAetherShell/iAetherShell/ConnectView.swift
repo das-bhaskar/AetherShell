@@ -4,13 +4,18 @@ import AVFoundation
 struct ConnectView: View {
     // The tunnel ID the hub prints, such as quiet-test-words.
     @State private var tunnelID: String = ""
+    // The hub's key, remembered between launches: it does not change when the hub restarts.
+    @State private var hubKey: String = HubKeyStore.load()
     @State private var sessionID: String = ""
     @State private var isConnected: Bool = false
     @State private var isSearching: Bool = false
     @State private var isShowingScanner = false
+    // What the scanner read: "<tunnel ID>#<key>".
+    @State private var scannedCode = ""
     @State private var errorMessage: String?
 
-    private var client: HubClient? { HubClient.forTunnel(tunnelID) }
+    private var client: HubClient? { HubClient.forTunnel(tunnelID, key: hubKey) }
+    private var canSearch: Bool { !tunnelID.isEmpty && !hubKey.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -51,6 +56,25 @@ struct ConnectView: View {
                         RoundedRectangle(cornerRadius: 12)
                             .stroke(Color.blue.opacity(0.3), lineWidth: 1)
                     )
+
+                    Text("Key")
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .foregroundColor(.blue)
+                        .padding(.leading, 5)
+
+                    TextField("Filled in by the QR code", text: $hubKey)
+                        .textFieldStyle(PlainTextFieldStyle())
+                        .font(.system(.body, design: .monospaced))
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .padding()
+                        .background(Color(.systemGray6))
+                        .cornerRadius(12)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(Color.blue.opacity(0.3), lineWidth: 1)
+                        )
                 }
                 .padding(.horizontal)
 
@@ -102,23 +126,34 @@ struct ConnectView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(tunnelID.isEmpty ? Color.gray.opacity(0.5) : Color.blue)
+                        .background(canSearch ? Color.blue : Color.gray.opacity(0.5))
                         .foregroundColor(.white)
                         .cornerRadius(15)
-                        .shadow(color: tunnelID.isEmpty ? .clear : .blue.opacity(0.3), radius: 10, x: 0, y: 5)
+                        .shadow(color: canSearch ? .blue.opacity(0.3) : .clear, radius: 10, x: 0, y: 5)
                         .padding(.horizontal)
                 }
-                .disabled(tunnelID.isEmpty || isSearching)
+                .disabled(!canSearch || isSearching)
                 
                 Spacer().frame(height: 20)
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isShowingScanner) {
-                ScannerView(scannedCode: $tunnelID)
+                ScannerView(scannedCode: $scannedCode)
             }
             .navigationDestination(isPresented: $isConnected) {
                 if let client {
                     FrameViewerView(client: client, sessionID: sessionID)
+                }
+            }
+            .onChange(of: scannedCode) {
+                guard !scannedCode.isEmpty else { return }
+                let code = HubClient.splitCode(scannedCode)
+                scannedCode = ""
+                tunnelID = code.tunnelID
+                // A QR code from a hub without a key leaves the saved key as it is.
+                if let key = code.key {
+                    hubKey = key
+                    if HubClient.isValidKey(key) { HubKeyStore.save(key) }
                 }
             }
             .onChange(of: tunnelID) {
@@ -126,10 +161,20 @@ struct ConnectView: View {
                 sessionID = ""
                 errorMessage = nil
             }
+            .onChange(of: hubKey) {
+                let key = hubKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if key != hubKey { hubKey = key }
+                sessionID = ""
+                errorMessage = nil
+            }
         }
     }
 
     private func findActiveSession() async {
+        guard HubClient.isValidKey(hubKey) else {
+            errorMessage = "Enter the hub's key, shown as KEY under its QR code. Scanning the QR code fills it in."
+            return
+        }
         guard let client else {
             errorMessage = "Enter the tunnel ID the hub printed, such as quiet-test-words, or scan its QR code."
             return
@@ -140,7 +185,10 @@ struct ConnectView: View {
         defer { isSearching = false }
 
         do {
-            if let id = try await client.latestSession() {
+            let found = try await client.latestSession()
+            // The hub accepted the key: keep it for next time.
+            HubKeyStore.save(hubKey)
+            if let id = found {
                 sessionID = id
             } else {
                 errorMessage = "The hub is running, but has no session yet. Press Y on the DS to start one."
@@ -205,14 +253,14 @@ class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDel
               let videoInput = try? AVCaptureDeviceInput(device: videoCaptureDevice),
               captureSession.canAddInput(videoInput)
         else {
-            showMessage("The camera is not available. Allow camera access in Settings, or type the tunnel ID.")
+            showMessage("The camera is not available. Allow camera access in Settings, or type the tunnel ID and key.")
             return
         }
         captureSession.addInput(videoInput)
 
         let metadataOutput = AVCaptureMetadataOutput()
         guard captureSession.canAddOutput(metadataOutput) else {
-            showMessage("The camera cannot read QR codes on this device. Type the tunnel ID instead.")
+            showMessage("The camera cannot read QR codes on this device. Type the tunnel ID and key instead.")
             return
         }
         captureSession.addOutput(metadataOutput)
