@@ -162,7 +162,6 @@ public class TunnelManager {
         System.out.println("\n[ NDS SD CARD: config.txt PLEASE PASTE AS IS]");
         System.out.println("--------------------------------");
         System.out.println("SERVER_HOST=" + cleanUrl);
-        System.out.println("SCHEME=http");
         System.out.println("SERVER_PORT=80");
         System.out.println("--------------------------------");
     }

@@ -88,7 +88,7 @@ This produces `aethershell.nds`. The build is reproducible: the toolchain below 
 
 1. **Wi-Fi.** The DSi cannot join networks protected with WPA2 or WPA3 from this app. Use a network without a password; a phone hotspot with security set to none is the easiest. In the DSi's System Settings, under Internet > Connection Settings, set up one of Connections 1 to 3 for that network. Turn the open network off when you are done.
 2. **Copy the app.** Copy `aethershell.nds` to the SD card, in the folder your launcher lists ROMs from (TWiLight Menu++ users often use `/roms/nds/`).
-3. **Configure it.** Copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt`, and replace its `SERVER_HOST` line with the one the hub printed. `SERVER_PORT` stays `80`. Pasting all of the lines the hub prints also works; the DS ignores the `SCHEME` line.
+3. **Configure it.** Copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt`, and replace its `SERVER_HOST` line with the one the hub printed. `SERVER_PORT` stays `80`. Pasting both lines the hub prints also works.
 
 ## 5. Connect the iPhone
 
@@ -96,10 +96,10 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 
 ## 6. Draw
 
-1. Start `aethershell.nds` from your launcher. The top screen shows the controls once the DSi has joined the Wi-Fi network.
-2. Press **Y** to start a new session.
-3. Draw on the bottom screen, then press **A** to send the drawing. Repeat for each drawing, up to 100; each becomes one frame of the animation. The current iPhone app shows the first 50 (#90).
-4. Press **X** to finish. The hub renders the frames and the iPhone app shows the animation in AR.
+1. Start `aethershell.nds` from your launcher. The DSi joins Wi-Fi using its saved connections, and the top screen shows `Wi-Fi: connected`. If it cannot connect, it says why; press **START** to try again.
+2. Press **Y** to start a new session. The top screen shows its ID.
+3. Draw on the bottom screen, then press **A** to send the drawing. The DS shows `Frame 1 stored` once the hub has it. Repeat for each drawing, up to 100; each becomes one frame of the animation. The current iPhone app shows the first 50 (#90). If the hub cannot be reached or refuses a frame, the DS says why and keeps the drawing, so you can send it again.
+4. Press **X** to finish. The DS waits while the hub renders the frames, up to a minute, then shows `Animation ready` and Gemini's description. Press **B** to stop waiting; the hub carries on. The iPhone app shows the animation in AR.
 
 ## Optional: AI descriptions with Gemini
 
@@ -118,7 +118,8 @@ Users install the app from the App Store. To work on it, you need a Mac with Xco
 | The launcher reports a port already in use | Another program is using port 8080, 8443 or 5001. The launcher names it when it can. Stop that program and start again. |
 | "ngrok (the DS tunnel) did not report an address" | Run `ngrok config add-authtoken <your token>`, and make sure no other ngrok agent is running: the free plan limits how many can run at once. |
 | "cloudflared (the iPhone tunnel) did not report an address" | Check the computer's internet connection, then start again. |
-| The DS never shows the controls | The DSi has not joined the Wi-Fi network. Check that the network has no password and is set up in Connections 1 to 3. |
-| The DS says "File Not Found on SD." | `config.txt` must be in the root of the SD card. |
-| Drawings never reach the hub | `config.txt` still holds the address from an earlier start. Copy the new `SERVER_HOST` line. |
+| The DS cannot connect to Wi-Fi | Check that the network has no password, is in range and is set up in Connections 1 to 3, then press START on the DS. |
+| The DS says `config.txt` was not found, or that a line in it is wrong | `config.txt` must be in the root of the SD card, with a `SERVER_HOST` line holding only the hostname, such as `abcd-1234.ngrok-free.app`. |
+| The DS says it could not find the server, or that the server answered 404 | `config.txt` still holds the address from an earlier start. Copy the new `SERVER_HOST` line. |
+| The DS says the server did not accept the connection, or that the hub did not answer | Check that the launcher is still running and that its tunnels started. |
 | Something else | Read `hub/logs/hub.log` and `hub/logs/worker.log`. |
