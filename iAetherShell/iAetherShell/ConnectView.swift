@@ -154,7 +154,7 @@ struct ConnectView: View {
 // MARK: - Simple QR Scanner View
 struct ScannerView: UIViewControllerRepresentable {
     @Binding var scannedCode: String
-    @Environment(\.presentationMode) var presentationMode
+    @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> ScannerViewController {
         let viewController = ScannerViewController()
@@ -177,7 +177,7 @@ struct ScannerView: UIViewControllerRepresentable {
 
         func didFindCode(_ code: String) {
             parent.scannedCode = code
-            parent.presentationMode.wrappedValue.dismiss()
+            parent.dismiss()
         }
     }
 }
@@ -189,48 +189,91 @@ protocol ScannerViewControllerDelegate: AnyObject {
 
 class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     weak var delegate: ScannerViewControllerDelegate?
-    var captureSession: AVCaptureSession!
-    var previewLayer: AVCaptureVideoPreviewLayer!
+    private let captureSession = AVCaptureSession()
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var isConfigured = false
+    private var hasFoundCode = false
+    // startRunning and stopRunning block until the camera has changed state,
+    // so they are called on this queue rather than the main thread.
+    private let sessionQueue = DispatchQueue(label: "ScannerViewController.session")
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        captureSession = AVCaptureSession()
 
-        guard let videoCaptureDevice = AVCaptureDevice.default(for: .video) else { return }
-        let videoInput: AVCaptureDeviceInput
-
-        do {
-            videoInput = try AVCaptureDeviceInput(device: videoCaptureDevice)
-        } catch { return }
-
-        if (captureSession.canAddInput(videoInput)) {
-            captureSession.addInput(videoInput)
-        } else { return }
+        guard let videoCaptureDevice = AVCaptureDevice.default(for: .video),
+              let videoInput = try? AVCaptureDeviceInput(device: videoCaptureDevice),
+              captureSession.canAddInput(videoInput)
+        else {
+            showMessage("The camera is not available. Allow camera access in Settings, or type the tunnel ID.")
+            return
+        }
+        captureSession.addInput(videoInput)
 
         let metadataOutput = AVCaptureMetadataOutput()
+        guard captureSession.canAddOutput(metadataOutput) else {
+            showMessage("The camera cannot read QR codes on this device. Type the tunnel ID instead.")
+            return
+        }
+        captureSession.addOutput(metadataOutput)
+        metadataOutput.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+        metadataOutput.metadataObjectTypes = [.qr]
 
-        if (captureSession.canAddOutput(metadataOutput)) {
-            captureSession.addOutput(metadataOutput)
-            metadataOutput.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
-            metadataOutput.metadataObjectTypes = [.qr]
-        } else { return }
-
-        previewLayer = AVCaptureVideoPreviewLayer(session: captureSession)
+        let previewLayer = AVCaptureVideoPreviewLayer(session: captureSession)
         previewLayer.frame = view.layer.bounds
         previewLayer.videoGravity = .resizeAspectFill
         view.layer.addSublayer(previewLayer)
+        self.previewLayer = previewLayer
+        isConfigured = true
+    }
 
-        captureSession.startRunning()
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.layer.bounds
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard isConfigured, !hasFoundCode else { return }
+        let session = captureSession
+        sessionQueue.async { session.startRunning() }
+    }
+
+    // Covers every way of closing the scanner, not only a successful scan.
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        stopCamera()
+    }
+
+    private func stopCamera() {
+        let session = captureSession
+        sessionQueue.async { session.stopRunning() }
+    }
+
+    private func showMessage(_ text: String) {
+        let label = UILabel()
+        label.text = text
+        label.textColor = .white
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+        ])
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        if let metadataObject = metadataObjects.first {
-            guard let readableObject = metadataObject as? AVMetadataMachineReadableCodeObject else { return }
-            guard let stringValue = readableObject.stringValue else { return }
-            AudioServicesPlaySystemSound(SystemSoundID(kSystemSoundID_Vibrate))
-            delegate?.didFindCode(stringValue)
-            captureSession.stopRunning()
-        }
+        // The camera can report the same code several times before it stops.
+        guard !hasFoundCode,
+              let readableObject = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+              let stringValue = readableObject.stringValue
+        else { return }
+        hasFoundCode = true
+        stopCamera()
+        AudioServicesPlaySystemSound(SystemSoundID(kSystemSoundID_Vibrate))
+        delegate?.didFindCode(stringValue)
     }
 }
