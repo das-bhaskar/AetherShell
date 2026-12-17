@@ -316,6 +316,7 @@ deadline=$(( $(date +%s) + TUNNEL_TIMEOUT ))
 NGROK_HOST=""
 CF_URL=""
 WORKER_UP=""
+HUB_UP=""
 while :; do
     # Note the time before looking, so a slow pass still gets one last look
     # at the logs after the deadline instead of failing on stale results.
@@ -328,9 +329,12 @@ while :; do
     [ -n "$NGROK_HOST" ] || NGROK_HOST="$(grep -oE '^SERVER_HOST=[A-Za-z0-9.-]+\.ngrok-free\.(app|dev)' "$HUB_LOG" | head -1 | cut -d= -f2)"
     [ -n "$CF_URL" ] || CF_URL="$(grep -oE 'https://[A-Za-z0-9-]+\.trycloudflare\.com' "$HUB_LOG" | head -1)"
     [ -n "$WORKER_UP" ] || { port_in_use 5001 && WORKER_UP=yes; }
+    # The hub reports the tunnel addresses before its web server is
+    # listening, so wait for both of its ports as well.
+    [ -n "$HUB_UP" ] || { port_in_use 8080 && port_in_use 8443 && HUB_UP=yes; }
     record_tunnels
 
-    [ -n "$NGROK_HOST" ] && [ -n "$CF_URL" ] && [ -n "$WORKER_UP" ] && break
+    [ -n "$NGROK_HOST" ] && [ -n "$CF_URL" ] && [ -n "$WORKER_UP" ] && [ -n "$HUB_UP" ] && break
 
     if [ -n "$expired" ]; then
         missing=()
@@ -338,6 +342,7 @@ while :; do
                                           "  Is the authtoken set? Run: ngrok config add-authtoken <your token>")
         [ -n "$CF_URL" ] || missing+=("- cloudflared (the iPhone tunnel) did not report an address.")
         [ -n "$WORKER_UP" ] || missing+=("- The vision worker is not listening on port 5001. Its log: $WORKER_LOG")
+        [ -n "$HUB_UP" ] || missing+=("- The hub is not listening on ports 8080 and 8443. Its log: $HUB_LOG")
         die "Startup did not finish within ${TUNNEL_TIMEOUT} seconds:" "${missing[@]}" "" "Hub log: $HUB_LOG" \
             "Check the network connection, or allow longer with AETHERSHELL_TUNNEL_TIMEOUT=180."
     fi

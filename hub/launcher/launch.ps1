@@ -393,6 +393,7 @@ try {
     $ngrokHost = ''
     $cfUrl = ''
     $workerUp = $false
+    $hubUp = $false
     while ($true) {
         # Note the time before looking, so a slow pass still gets one last look
         # at the log after the deadline instead of failing on stale results.
@@ -407,15 +408,19 @@ try {
         if (-not $ngrokHost -and $text -match '(?m)^SERVER_HOST=([A-Za-z0-9.-]+\.ngrok-free\.(app|dev))') { $ngrokHost = $Matches[1] }
         if (-not $cfUrl -and $text -match 'https://[A-Za-z0-9-]+\.trycloudflare\.com') { $cfUrl = $Matches[0] }
         if (-not $workerUp) { $workerUp = Test-PortInUse 5001 }
+        # The hub reports the tunnel addresses before its web server is
+        # listening, so wait for both of its ports as well.
+        if (-not $hubUp) { $hubUp = (Test-PortInUse 8080) -and (Test-PortInUse 8443) }
         Register-Tunnels
 
-        if ($ngrokHost -and $cfUrl -and $workerUp) { break }
+        if ($ngrokHost -and $cfUrl -and $workerUp -and $hubUp) { break }
 
         if ($expired) {
             $missing = @()
             if (-not $ngrokHost) { $missing += '- ngrok (the DS tunnel) did not report an address.'; $missing += '  Is the authtoken set? Run: ngrok config add-authtoken <your token>' }
             if (-not $cfUrl) { $missing += '- cloudflared (the iPhone tunnel) did not report an address.' }
             if (-not $workerUp) { $missing += "- The vision worker is not listening on port 5001. Its log: $WorkerLog" }
+            if (-not $hubUp) { $missing += "- The hub is not listening on ports 8080 and 8443. Its log: $HubLog" }
             $all = @("Startup did not finish within $TunnelTimeout seconds:") + $missing + @('', "Hub log: $HubLog", 'Check the network connection, or allow longer with: set AETHERSHELL_TUNNEL_TIMEOUT=180')
             Fail $all
         }
