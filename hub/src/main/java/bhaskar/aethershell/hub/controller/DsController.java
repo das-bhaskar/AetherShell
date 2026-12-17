@@ -1,22 +1,12 @@
 package bhaskar.aethershell.hub.controller;
 
 import bhaskar.aethershell.hub.service.PythonBridgeService;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.MultiFormatWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
-import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.InputStreamReader;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.List;
 
 @RestController
@@ -29,89 +19,6 @@ public class DsController {
     private final ConcurrentHashMap<String, List<String>> activeSessions = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Map<String, Object>> sessionResults = new ConcurrentHashMap<>();
     private volatile String currentSessionId = null;
-
-    @PostConstruct
-    public void initHub() {
-        System.out.println("\n--- AETHERSHELL HUB STARTING ---");
-
-        // Launch Tunnels (Handles local binaries or system brew)
-        startTunnel("cloudflared", "tunnel", "--url", "http://localhost:8443");
-        startTunnel("ngrok", "http", "8080", "--scheme", "http", "--log=stdout");    }
-
-    private void startTunnel(String binName, String... args) {
-        new Thread(() -> {
-            try {
-                // Portable logic: use ./bin if present (User mode), else use system bin (Dev mode)
-                File localBin = new File(System.getProperty("user.dir") + "/" + binName);
-                String commandToRun = localBin.exists() ? "./" + binName : binName;
-
-                List<String> command = new ArrayList<>();
-                command.add(commandToRun);
-                command.addAll(Arrays.asList(args));
-
-                ProcessBuilder pb = new ProcessBuilder(command);
-                pb.redirectErrorStream(true);
-                Process process = pb.start();
-
-                BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-                String line;
-
-                // Matches http or https for Cloudflare and Ngrok.
-                // ngrok free-plan dev domains use ngrok-free.app or (newer accounts) ngrok-free.dev.
-                Pattern pattern = Pattern.compile("http(s)?://[a-zA-Z0-9.-]+\\.(trycloudflare\\.com|ngrok-free\\.(?:app|dev))");
-
-                while ((line = reader.readLine()) != null) {
-                    Matcher matcher = pattern.matcher(line);
-                    if (matcher.find()) {
-                        String url = matcher.group();
-                        if (url.contains("cloudflare")) {
-                            printQRCode(url);
-                        } else if (url.contains("ngrok")) {
-                            printDsConfig(url);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("[ERROR] " + binName + " Tunnel Failed: " + e.getMessage());
-            }
-        }).start();
-    }
-
-    private void printQRCode(String url) {
-        try {
-            // Extraction logic for iPhone scan
-            String id = url.replace("https://", "").replace(".trycloudflare.com", "");
-            Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
-            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.L);
-            hints.put(EncodeHintType.MARGIN, 1);
-
-            BitMatrix matrix = new MultiFormatWriter().encode(id, BarcodeFormat.QR_CODE, 0, 0, hints);
-
-            System.out.println("\n[ SCAN FOR IPHONE ]");
-            for (int y = 0; y < matrix.getHeight(); y++) {
-                StringBuilder sb = new StringBuilder("    ");
-                for (int x = 0; x < matrix.getWidth(); x++) {
-                    sb.append(matrix.get(x, y) ? "██" : "  ");
-                }
-                System.out.println(sb.toString());
-            }
-            System.out.println("    ID: " + id);
-            System.out.println("    URL: " + url);
-        } catch (Exception e) {
-            System.err.println("QR Print Error: " + e.getMessage());
-        }
-    }
-
-    private void printDsConfig(String url) {
-        String cleanUrl = url.replace("http://", "").replace("https://", "");
-        System.out.println("\n[ NDS SD CARD: config.txt PLEASE PASTE AS IS]");
-        System.out.println("--------------------------------");
-        System.out.println("SERVER_HOST=" + cleanUrl);
-        System.out.println("SCHEME=http");
-        System.out.println("SERVER_PORT=80");
-        System.out.println("--------------------------------");
-    }
 
     @GetMapping("/latest")
     public String getLatestSession() {
