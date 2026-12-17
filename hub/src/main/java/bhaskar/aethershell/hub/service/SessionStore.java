@@ -23,8 +23,17 @@ public class SessionStore {
     /** How many finished sessions keep their result available at /session/results/{id}. */
     public static final int RESULTS_KEPT = 10;
 
+    /** The most frames one session accepts. */
+    public static final int MAX_FRAMES_PER_SESSION = 100;
+
     /** A session's ID and its frames, in the order they arrived. */
     public record Snapshot(String id, List<String> frames) {
+    }
+
+    public enum AddOutcome { STORED, NO_SESSION, SESSION_FULL }
+
+    /** What happened to a frame, and the session it was meant for (null if there was none). */
+    public record AddResult(AddOutcome outcome, String sessionId) {
     }
 
     private static final class Session {
@@ -35,8 +44,10 @@ public class SessionStore {
             this.id = id;
         }
 
-        private synchronized void add(String frame) {
+        private synchronized boolean add(String frame) {
+            if (frames.size() >= MAX_FRAMES_PER_SESSION) return false;
             frames.add(frame);
+            return true;
         }
 
         private synchronized Snapshot snapshot() {
@@ -66,16 +77,12 @@ public class SessionStore {
         return session == null ? null : session.id;
     }
 
-    /**
-     * Adds a frame to the current session.
-     *
-     * @return the ID of the session the frame was added to, or null if no session has been started
-     */
-    public String addFrame(String frame) {
+    /** Adds a frame to the current session, unless there is none or it is full. */
+    public AddResult addFrame(String frame) {
         Session session = current.get();
-        if (session == null) return null;
-        session.add(frame);
-        return session.id;
+        if (session == null) return new AddResult(AddOutcome.NO_SESSION, null);
+        AddOutcome outcome = session.add(frame) ? AddOutcome.STORED : AddOutcome.SESSION_FULL;
+        return new AddResult(outcome, session.id);
     }
 
     /** A copy of the current session's frames, or null if no session has been started. */

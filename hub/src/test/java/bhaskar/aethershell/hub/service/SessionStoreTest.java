@@ -25,7 +25,7 @@ class SessionStoreTest {
     @Test
     void nothingIsStoredBeforeTheFirstSession() {
         assertThat(store.currentSessionId()).isNull();
-        assertThat(store.addFrame("1,1;")).isNull();
+        assertThat(store.addFrame("1,1;").outcome()).isEqualTo(SessionStore.AddOutcome.NO_SESSION);
         assertThat(store.currentSnapshot()).isNull();
     }
 
@@ -97,9 +97,11 @@ class SessionStoreTest {
             done.add(pool.submit(() -> {
                 go.await();
                 for (int i = 0; i < framesEach; i++) {
-                    String id = store.addFrame(i + "," + i + ";");
-                    assertThat(id).isNotNull();
-                    storedPerSession.computeIfAbsent(id, k -> new AtomicInteger()).incrementAndGet();
+                    SessionStore.AddResult added = store.addFrame(i + "," + i + ";");
+                    assertThat(added.outcome()).isNotEqualTo(SessionStore.AddOutcome.NO_SESSION);
+                    if (added.outcome() == SessionStore.AddOutcome.STORED) {
+                        storedPerSession.computeIfAbsent(added.sessionId(), k -> new AtomicInteger()).incrementAndGet();
+                    }
                 }
                 return null;
             }));
@@ -110,13 +112,26 @@ class SessionStoreTest {
         rotator.get(30, TimeUnit.SECONDS);
         pool.shutdown();
 
-        // Every post was accepted, and the session that is current now holds every
-        // frame that was reported as stored in it.
-        int total = storedPerSession.values().stream().mapToInt(AtomicInteger::get).sum();
-        assertThat(total).isEqualTo(posters * framesEach);
+        // No session ever held more than the limit, and the session that is current
+        // now holds every frame that was reported as stored in it.
+        assertThat(storedPerSession.values()).allSatisfy(
+                n -> assertThat(n.get()).isLessThanOrEqualTo(SessionStore.MAX_FRAMES_PER_SESSION));
         SessionStore.Snapshot last = store.currentSnapshot();
         AtomicInteger expected = storedPerSession.getOrDefault(last.id(), new AtomicInteger());
         assertThat(last.frames()).hasSize(expected.get());
+    }
+
+    @Test
+    void aSessionAcceptsAtMostTheFrameLimit() {
+        String id = store.startSession();
+        for (int i = 0; i < SessionStore.MAX_FRAMES_PER_SESSION; i++) {
+            assertThat(store.addFrame("1,1;")).isEqualTo(new SessionStore.AddResult(SessionStore.AddOutcome.STORED, id));
+        }
+        assertThat(store.addFrame("1,1;").outcome()).isEqualTo(SessionStore.AddOutcome.SESSION_FULL);
+        assertThat(store.currentSnapshot().frames()).hasSize(SessionStore.MAX_FRAMES_PER_SESSION);
+
+        store.startSession();
+        assertThat(store.addFrame("1,1;").outcome()).isEqualTo(SessionStore.AddOutcome.STORED);
     }
 
     @Test
