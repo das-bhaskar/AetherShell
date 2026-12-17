@@ -1,5 +1,6 @@
 # AetherShell - Nintendo DS configuration
 # Copy this file to the ROOT of your SD card and rename it to config.txt.
+# You can also skip this file: the DS asks for the address and creates it.
 # Only the two keys below are read by the DS. Lines starting with # are ignored.
 #
 # SERVER_HOST: the ngrok hostname the hub prints at startup, WITHOUT http://

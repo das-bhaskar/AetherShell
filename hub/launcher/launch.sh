@@ -361,6 +361,7 @@ done
     say "-------------------------------------------------"
     sed -n '/^SERVER_HOST=/,/^SERVER_PORT=/p' "$HUB_LOG" | head -3
     say "-------------------------------------------------"
+    say "Or, on the DS, press SELECT and type: ${NGROK_HOST%%.*}"
     say ""
     say "--- [ IPHONE / IPAD LINK ] ---"
     say "URL: $CF_URL"
