@@ -61,6 +61,8 @@ export OUTPUT	:=	$(CURDIR)/$(TARGET)
 
 # Menu icon: a 32x32 bitmap with at most 16 colours, palette entry 0 transparent.
 export GAME_ICON	:=	$(CURDIR)/icon.bmp
+# Name shown in the console's menu.
+export GAME_TITLE	:=	AetherShell
 
 export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR	:=	$(CURDIR)/$(BUILD)
@@ -114,7 +116,11 @@ DEPENDS	:=	$(OFILES:.o=.d)
 #---------------------------------------------------------------------------------
 # main targets
 #---------------------------------------------------------------------------------
+# ds_rules always adds two subtitle lines, devkitPro's by default; the menu
+# shows only the name.
 $(OUTPUT).nds	: 	$(OUTPUT).elf $(GAME_ICON)
+	$(SILENTCMD)ndstool -c $@ -9 $< $(_ARM7_ELF) -b $(GAME_ICON) "$(GAME_TITLE)"
+	$(SILENTMSG) built ... $(notdir $@)
 $(OUTPUT).elf	:	$(OFILES)
 
 #---------------------------------------------------------------------------------
