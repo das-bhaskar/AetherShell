@@ -12,7 +12,7 @@ To understand why the system is built the way it is (two tunnels, one of them un
 |---|---|
 | The DS app | A Nintendo DSi with a homebrew launcher such as [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), and its SD card |
 | The DS connection | A Wi-Fi network **without a password**, such as a phone hotspot with security set to none |
-| The hub | A computer running macOS, Linux or Windows, with Java 21 or newer, Python 3.10 or newer, ngrok (free account) and cloudflared |
+| The hub | A computer running macOS, Linux or Windows, with Java 21 or newer, Python 3.10 or newer (not needed with a [release download](#release-downloads)), ngrok (free account) and cloudflared |
 | Viewing in AR | An iPhone or iPad with the [AetherShell app](https://apps.apple.com/app/aethershell/id6757910723) |
 | Building the DS app yourself (optional) | devkitPro with devkitARM |
 
@@ -63,9 +63,17 @@ Each start creates new tunnel addresses, so the DS's address and the iPhone conn
 
 Logs are written to `hub/logs/`: `hub.log`, `worker.log`, and `setup.log` for the first-run setup.
 
+### Release downloads
+
+Instead of cloning, you can download a ready-made folder from the [releases page](https://github.com/das-bhaskar/AetherShell/releases): `AetherShell-macOS-AppleSilicon.zip` (Macs with an M1 or newer chip), `AetherShell-Linux-x64.zip` or `AetherShell-Windows-x64.zip`. It holds the hub, the vision worker and the DS app already built, so Python is not needed and the first start takes seconds. Java, ngrok and cloudflared are still needed (step 1). On an Intel Mac, use a clone.
+
+Unzip it and start `Start_Mac.command`, `Start_Linux.sh` or `Start_Windows.bat` from the unzipped `AetherShell` folder. The programs are not signed: if macOS blocks them, open System Settings > Privacy & Security and choose Open Anyway; if Windows SmartScreen warns, choose More info, then Run anyway.
+
+In a release folder, `CONNECTION_INFO.txt` and `.env` are in the folder itself, and the logs and the key file are in its `backend/` folder.
+
 ## 3. Get the DS app
 
-**Download it.** Every build of `main` produces the ROM as the `AetherShell-ROM` artifact of the [CI workflow](https://github.com/das-bhaskar/AetherShell/actions/workflows/ci.yml) (downloading artifacts requires a GitHub account).
+**Download it.** Release folders include `aethershell.nds`, and every build of `main` produces the ROM as the `AetherShell-ROM` artifact of the [CI workflow](https://github.com/das-bhaskar/AetherShell/actions/workflows/ci.yml) (downloading artifacts requires a GitHub account).
 
 **Or build it.** Install devkitPro by following its [getting started guide](https://devkitpro.org/wiki/Getting_Started) and install the NDS development packages (`nds-dev`). Then, from the repository root:
 
@@ -105,7 +113,7 @@ Open the AetherShell app and scan the QR code shown by the launcher or saved in 
 ## Optional: AI descriptions with Gemini
 
 1. Create an API key at [Google AI Studio](https://aistudio.google.com/apikey).
-2. Copy `.env.example` in the repository root to `.env` in the same folder, and set `GEMINI_API_KEY` to your key. `.env` is ignored by git; never commit it.
+2. Copy `.env.example` in the repository root (or in the release folder) to `.env` in the same folder, and set `GEMINI_API_KEY` to your key. `.env` is ignored by git; never commit it.
 3. Restart the launcher. The key is read when the worker starts.
 
 ## Building the iOS app
@@ -125,4 +133,5 @@ Users install the app from the App Store. To work on it, you need a Mac with Xco
 | The iPhone app says the hub did not accept the key | Scan the QR code again, or type the key the launcher shows. |
 | The DS says it could not find the server, or that the server answered 404 | The DS still has the address from an earlier start. Press SELECT and type the short code the launcher printed. |
 | The DS says the server did not accept the connection, or that the hub did not answer | Check that the launcher is still running and that its tunnels started. |
-| Something else | Read `hub/logs/hub.log` and `hub/logs/worker.log`. |
+| The launcher says macOS blocked `backend/vision_engine` | The release folder's programs are not signed. Open System Settings > Privacy & Security, choose Open Anyway for `vision_engine`, then start again and choose Open when macOS asks. |
+| Something else | Read `hub/logs/hub.log` and `hub/logs/worker.log` (`backend/logs/` in a release folder). |

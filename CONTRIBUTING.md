@@ -26,7 +26,8 @@ Issues labelled `good first issue` are small and self-contained. Comment on an i
 | Hub | `cd hub && ./mvnw -B package -DskipTests` | `cd hub && ./mvnw -B test`, then a full session with the launcher |
 | Worker | Installed and started by the launcher | `cd hub && venv/bin/python -m unittest discover -s tests`, then a full session; the result JSON and PNGs in `hub/static/output/` |
 | iOS app | Xcode, `iAetherShell/iAetherShell.xcodeproj` | On an iPhone or iPad; the AR view needs a camera |
-| Launchers | Nothing to build | `python .github/launcher-test/smoke.py` |
+| Packaged worker | `cd hub && venv/bin/python -m pip install -r requirements-build.txt && venv/bin/python -m PyInstaller --clean --noconfirm vision_engine.spec` | `python .github/release/check_worker.py hub/dist/vision_engine` (it needs port 5001 free) |
+| Launchers | Nothing to build | `python .github/launcher-test/smoke.py`, or `--release <folder>` for an extracted release folder |
 
 The hub tests never open tunnels: `hub/src/test/resources/config/application.properties` sets `aethershell.tunnels.enabled=false` for every test, including `AetherShellHubApplicationTests`, which starts the full application. The worker tests never call Gemini.
 
@@ -44,7 +45,7 @@ The DS build is reproducible. A change that is not meant to change the ROM shoul
 
 - Keep each pull request to one concern.
 - Describe the problem it solves, what changed, and how it was tested. The pull request template lists what to include.
-- CI must pass. `build-hub` and `build-nds` are required; the `launchers` job runs the launchers on Linux, macOS and Windows.
+- CI must pass. `build-hub` and `build-nds` are required; the `launchers` job runs the launchers on Linux, macOS and Windows, `build-worker` runs the worker tests and packages the worker on each of them, and `package` builds and tests each platform's release folder.
 - Changes to the DS app or the iOS app must say whether they were tested on hardware.
 - The maintainer reviews and merges every pull request into `main`.
 

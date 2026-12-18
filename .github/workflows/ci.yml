@@ -78,9 +78,109 @@ jobs:
       - name: Launcher smoke test
         run: python .github/launcher-test/smoke.py
 
+  # Tests the Python worker, then packages it with PyInstaller as one
+  # executable, vision_engine, which release folders run instead of Python.
+  build-worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux, exe: vision_engine }
+          - { os: macos-latest, platform: macos, exe: vision_engine }
+          - { os: windows-latest, platform: windows, exe: vision_engine.exe }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the worker's packages and PyInstaller
+        working-directory: hub
+        run: python -m pip install --disable-pip-version-check -r requirements.txt -r requirements-build.txt
+      - name: Worker tests
+        working-directory: hub
+        run: python -m unittest discover -s tests
+      - name: Build vision_engine
+        working-directory: hub
+        run: python -m PyInstaller --clean --noconfirm vision_engine.spec
+      - name: Check vision_engine
+        run: python .github/release/check_worker.py hub/dist/${{ matrix.exe }}
+      - name: Upload Worker Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: AetherShell-Worker-${{ matrix.platform }}
+          path: hub/dist/${{ matrix.exe }}
+
+  # Puts each platform's release folder together from the ROM, the hub and the
+  # worker built above, extracts the archive as a user would, and runs the
+  # launcher smoke test on it in release mode. A tagged build publishes these
+  # archives.
+  package:
+    needs: [build-nds, build-hub, build-worker]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, platform: linux, exe: vision_engine }
+          - { os: macos-latest, platform: macos, exe: vision_engine }
+          - { os: windows-latest, platform: windows, exe: vision_engine.exe }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Download ROM Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: AetherShell-ROM
+          path: artifacts
+      - name: Download Hub Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: AetherShell-Hub-Jar
+          path: artifacts
+      - name: Download Worker Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: AetherShell-Worker-${{ matrix.platform }}
+          path: artifacts
+      - name: Build the release archive
+        run: >-
+          python .github/release/package.py --platform ${{ matrix.platform }}
+          --rom artifacts/aethershell.nds --jar artifacts/hub.jar --worker artifacts/${{ matrix.exe }}
+          --version "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('development build {0}', github.sha) }}"
+          --out release
+      - name: Extract it (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          unzip -q release/*.zip -d extracted
+          test -x extracted/AetherShell/backend/vision_engine
+          test -x extracted/AetherShell/launcher/launch.sh
+      - name: Extract it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Expand-Archive -Path (Get-Item release/*.zip) -DestinationPath extracted
+      - name: Launcher smoke test in release mode
+        run: python .github/launcher-test/smoke.py --release extracted/AetherShell
+      - name: Upload Release Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: AetherShell-Release-${{ matrix.platform }}
+          path: release/*.zip
+
   # THIS IS THE CD PART
   deploy-release:
-    needs: [build-nds, build-hub]
+    needs: [build-nds, build-hub, package]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -96,11 +196,18 @@ jobs:
         with:
           name: AetherShell-Hub-Jar
 
+      - name: Download Release Archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: AetherShell-Release-*
+          merge-multiple: true
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             *.nds
             hub.jar
+            AetherShell-*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

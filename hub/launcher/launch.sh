@@ -325,7 +325,17 @@ while :; do
     [ "$(date +%s)" -ge "$deadline" ] && expired=yes
 
     alive "$HUB_PID" || die "The hub stopped during startup." "Its log: $HUB_LOG" "" "$(tail -n 15 "$HUB_LOG")"
-    alive "$WORKER_PID" || die "The vision worker stopped during startup." "Its log: $WORKER_LOG" "" "$(tail -n 15 "$WORKER_LOG")"
+    if ! alive "$WORKER_PID"; then
+        # macOS stops an unsigned program downloaded from the internet before
+        # it writes anything, so its log is empty; say how to allow it.
+        if [ "$MODE" = release ] && [ "$(uname -s)" = Darwin ] && [ ! -s "$WORKER_LOG" ] &&
+            xattr -p com.apple.quarantine "$RUN_DIR/vision_engine" >/dev/null 2>&1; then
+            die "macOS blocked backend/vision_engine, which is not signed." \
+                "Open System Settings > Privacy & Security, choose Open Anyway for vision_engine," \
+                "then start AetherShell again and choose Open when macOS asks."
+        fi
+        die "The vision worker stopped during startup." "Its log: $WORKER_LOG" "" "$(tail -n 15 "$WORKER_LOG")"
+    fi
 
     [ -n "$NGROK_HOST" ] || NGROK_HOST="$(grep -oE '^SERVER_HOST=[A-Za-z0-9.-]+\.ngrok-free\.(app|dev)' "$HUB_LOG" | head -1 | cut -d= -f2)"
     [ -n "$HUB_KEY" ] || HUB_KEY="$(grep -oE '^SERVER_KEY=[a-z0-9]+' "$HUB_LOG" | head -1 | cut -d= -f2)"
