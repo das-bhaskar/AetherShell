@@ -35,18 +35,33 @@ class AnalyzerTest(unittest.TestCase):
         with mock.patch.object(analyzer, "client", client):
             return analyzer.analyze_with_gemini(image or self.image)
 
-    def test_the_letter_is_returned_as_its_label(self):
-        for letter, word in analyzer.LABELS.items():
-            self.assertEqual(self.analyze(FakeClient(text=letter)), word)
-        self.assertEqual(self.analyze(FakeClient(text=" B\n")), "cat")
+    def test_every_label_is_returned_as_itself(self):
+        for label in analyzer.LABELS:
+            self.assertEqual(self.analyze(FakeClient(text=label)), label)
+
+    def test_answers_are_matched_loosely(self):
+        self.assertEqual(self.analyze(FakeClient(text=" Cat.\n")), "cat")
+        self.assertEqual(self.analyze(FakeClient(text="Ice-Cream")), "ice cream")
+        self.assertEqual(self.analyze(FakeClient(text="t shirt")), "t-shirt")
+        self.assertEqual(self.analyze(FakeClient(text="**owl**")), "owl")
+
+    def test_a_number_is_returned_with_its_digits(self):
+        self.assertEqual(self.analyze(FakeClient(text="7")), "number 7")
+        self.assertEqual(self.analyze(FakeClient(text="42.")), "number 42")
+        self.assertEqual(self.analyze(FakeClient(text="1234567")), "?")
+
+    def test_the_prompt_lists_every_label(self):
+        for label in analyzer.LABELS:
+            self.assertIn(label, analyzer.PROMPT)
 
     def test_failure_results_pass_through_unchanged(self):
         self.assertEqual(self.analyze(None), "AI Offline")
-        self.assertEqual(self.analyze(FakeClient(text="A"), image=self.image + ".missing"), "No Image")
-        self.assertEqual(self.analyze(FakeClient(text="Z")), "?")
+        self.assertEqual(self.analyze(FakeClient(text="cat"), image=self.image + ".missing"), "No Image")
+        self.assertEqual(self.analyze(FakeClient(text="a dog and a cat")), "?")
+        self.assertEqual(self.analyze(FakeClient(text="A")), "?")
         self.assertEqual(self.analyze(FakeClient(text="")), "?")
+        self.assertEqual(self.analyze(FakeClient(text=None)), "?")
         self.assertEqual(self.analyze(FakeClient(error=RuntimeError("quota"))), "?")
-
 
 if __name__ == "__main__":
     unittest.main()
