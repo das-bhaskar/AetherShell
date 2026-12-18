@@ -24,11 +24,11 @@ By connecting 20-year-old handheld hardware to a modern app, your drawings are i
 ---
 
 ## Get Started Now
-AetherShell v2.0.0 is out for macOS, Windows and Linux.
+AetherShell v2 is out for macOS, Windows and Linux.
 
 <p align="left">
-  <a href="https://github.com/das-bhaskar/AetherShell/releases/tag/v2.0.0">
-    <img src="https://img.shields.io/badge/DOWNLOAD-AetherShell_v2.0.0_for_macOS%2C_Windows_%26_Linux-blue?style=for-the-badge&logo=github&logoColor=white" alt="Download AetherShell" height="50">
+  <a href="https://github.com/das-bhaskar/AetherShell/releases/latest">
+    <img src="https://img.shields.io/badge/DOWNLOAD-AetherShell_v2_for_macOS%2C_Windows_%26_Linux-blue?style=for-the-badge&logo=github&logoColor=white" alt="Download AetherShell" height="50">
   </a>
 </p>
 
