@@ -24,22 +24,22 @@ By connecting 20-year-old handheld hardware to a modern app, your drawings are i
 ---
 
 ## Get Started Now
-The first stable release for macOS is now live.
+AetherShell v2 is out for macOS, Windows and Linux.
 
 <p align="left">
-  <a href="https://github.com/das-bhaskar/AetherShell/releases/tag/v1.0.2">
-    <img src="https://img.shields.io/badge/DOWNLOAD-AetherShell_v1.0.2_for_MacOS-blue?style=for-the-badge&logo=github&logoColor=white" alt="Download AetherShell" height="50">
+  <a href="https://github.com/das-bhaskar/AetherShell/releases/latest">
+    <img src="https://img.shields.io/badge/DOWNLOAD-AetherShell_v2_for_macOS%2C_Windows_%26_Linux-blue?style=for-the-badge&logo=github&logoColor=white" alt="Download AetherShell" height="50">
   </a>
 </p>
 
-To run AetherShell on macOS, Linux or Windows from source, follow [BUILD.md](BUILD.md). It costs nothing to run: the tunnels use free plans, and the Gemini API key is optional.
+The release page has a step-by-step setup guide. To run AetherShell from source instead, follow [BUILD.md](BUILD.md). It costs nothing to run: the tunnels use free plans, and the Gemini API key is optional.
 
 ---
 
 ## Features
 * **Zero-Lag Sketching:** Draw naturally on your DSi touch screen.
 * **AR Integration:** View your creations through the official [iOS Companion App](https://apps.apple.com/app/aethershell/id6757910723).
-* **Runs Anywhere:** One launcher for macOS, Linux and Windows sets up and starts everything from a clone.
+* **Runs Anywhere:** Ready-to-run downloads for macOS, Windows and Linux, or one launcher that sets up and starts everything from a clone.
 * **Free to Run:** Free ngrok and Cloudflare tunnels; AI descriptions with Gemini are optional.
 
 **Privacy note:** traffic between the DSi and the hub is unencrypted and should be treated as public. The DSi cannot use HTTPS; [ARCHITECTURE.md](ARCHITECTURE.md) explains the design.
@@ -63,7 +63,7 @@ Note: As the project maintainer, I manually review and approve all merges into t
 
 **Current Roadmap:**
 - [x] Windows and Linux support (run from source)
-- [ ] Windows and Linux standalone downloads
+- [x] Windows and Linux standalone downloads
 - [ ] Android Companion APP
 - [ ] Infrastructure for AI implementation is already set up, refer dev logs.
 
