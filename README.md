@@ -1,6 +1,8 @@
 # AetherShell
 
-**The first ever bridge between the Nintendo DSi and Augmented Reality.**
+**Draw on your Nintendo DSi. Watch it come alive in AR on your iPhone.**
+
+The first ever bridge between the Nintendo DSi and Augmented Reality.
 
 | [ ![Hackaday Featured](https://img.shields.io/badge/Featured%20on-Hackaday-yellow?style=for-the-badge&logo=hackaday&logoColor=white) ](https://hackaday.com/2026/01/25/augmented-reality-project-utilizes-the-ancient-nintendo-dsi/) |
 | :--- |
