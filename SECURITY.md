@@ -18,6 +18,6 @@ The following are known and documented. They are tracked publicly, so they do no
 ## Keeping your setup safe
 
 - Stop the hub (Ctrl+C in the launcher window) when you are not using it. This closes both tunnels.
-- Turn off the open Wi-Fi network you use for the DSi when you are done.
+- Prefer a Wi-Fi network with a password (WPA2) for the DSi. If you open a network without a password for it, turn it off when you are done.
 - Do not share `hub/aethershell-key.txt` or `CONNECTION_INFO.txt`. If the hub's key may have been exposed, stop the hub, delete `aethershell-key.txt`, start the hub again, and enter the new key on the DS (SELECT) and in the iPhone app (scan the new QR code).
 - Keep your Gemini API key in `.env`, which git ignores, and never commit or share it. If it may have been exposed, revoke it in Google AI Studio and create a new one.

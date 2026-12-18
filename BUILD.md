@@ -11,7 +11,7 @@ To understand why the system is built the way it is (two tunnels, one of them un
 | For | You need |
 |---|---|
 | The DS app | A Nintendo DSi with a homebrew launcher such as [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu), and its SD card |
-| The DS connection | A Wi-Fi network **without a password**, such as a phone hotspot with security set to none |
+| The DS connection | A **2.4 GHz** Wi-Fi network with WPA2 or WPA (a normal home network), or one without a password |
 | The hub | A computer running macOS, Linux or Windows, with Java 21 or newer, Python 3.10 or newer (not needed with a [release download](#release-downloads)), ngrok (free account) and cloudflared |
 | Viewing in AR | An iPhone or iPad with the [AetherShell app](https://apps.apple.com/app/aethershell/id6757910723) |
 | Building the DS app yourself (optional) | devkitPro with devkitARM |
@@ -94,7 +94,9 @@ This produces `aethershell.nds`. The build is reproducible: the toolchain below 
 
 ## 4. Prepare the DSi
 
-1. **Wi-Fi.** The DSi cannot join networks protected with WPA2 or WPA3 from this app. Use a network without a password; a phone hotspot with security set to none is the easiest. In the DSi's System Settings, under Internet > Connection Settings, set up one of Connections 1 to 3 for that network. Turn the open network off when you are done.
+1. **Wi-Fi.** The DSi joins 2.4 GHz networks only, and cannot join a network that allows WPA3 alone. In the DSi's System Settings, under Internet > Connection Settings, save your network:
+   - **With a password (WPA2 or WPA):** use **Advanced Setup**, Connection 4, 5 or 6. This needs AetherShell to run in DSi mode, which TWiLight Menu++ uses by default.
+   - **Without a password:** any of Connections 1 to 6. If you open a network only for the DSi, turn it off when you are done.
 2. **Copy the app.** Copy `aethershell.nds` to the SD card, in the folder your launcher lists ROMs from (TWiLight Menu++ users often use `/roms/nds/`).
 3. **Configure it.** Either copy `config.example.txt` from this repository to the **root** of the SD card as `config.txt` and replace its `SERVER_HOST` and `SERVER_KEY` lines with the ones the hub printed (`SERVER_PORT` stays `80`), or skip this step and type the address and key on the DS the first time it starts. The DS saves what you type to `config.txt`.
 
@@ -127,7 +129,7 @@ Users install the app from the App Store. To work on it, you need a Mac with Xco
 | The launcher reports a port already in use | Another program is using port 8080, 8443 or 5001. The launcher names it when it can. Stop that program and start again. |
 | "ngrok (the DS tunnel) did not report an address" | Run `ngrok config add-authtoken <your token>`, and make sure no other ngrok agent is running: the free plan limits how many can run at once. |
 | "cloudflared (the iPhone tunnel) did not report an address" | Check the computer's internet connection, then start again. |
-| The DS cannot connect to Wi-Fi | Check that the network has no password, is in range and is set up in Connections 1 to 3, then press START on the DS. |
+| The DS cannot connect to Wi-Fi | Check that the network is 2.4 GHz and in range, and that a network with a password is saved in Advanced Setup (Connection 4, 5 or 6), then press START on the DS. |
 | The DS says `config.txt` was not found, or that a line in it is wrong | Press X and type the address, or put `config.txt` in the root of the SD card with a `SERVER_HOST` line holding only the hostname, such as `abcd-1234.ngrok-free.app`. |
 | The DS says the hub did not accept the key | The key on the DS does not match `SERVER_KEY` in the launcher's output. Press SELECT, press Enter to keep the address, and type the key. |
 | The iPhone app says the hub did not accept the key | Scan the QR code again, or type the key the launcher shows. |
