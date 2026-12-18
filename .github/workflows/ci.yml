@@ -3,7 +3,7 @@ name: AetherShell CI/CD
 on:
   # Build on every pull request and on every push to main, so the required
   # build-nds / build-hub checks report before a merge. A push of a v* tag
-  # builds and also publishes a release (see deploy-release below).
+  # builds and also creates a draft release (see deploy-release below).
   pull_request:
   push:
     branches:
@@ -115,8 +115,8 @@ jobs:
 
   # Puts each platform's release folder together from the ROM, the hub and the
   # worker built above, extracts the archive as a user would, and runs the
-  # launcher smoke test on it in release mode. A tagged build publishes these
-  # archives.
+  # launcher smoke test on it in release mode. A tagged build attaches these
+  # archives to a draft release.
   package:
     needs: [build-nds, build-hub, build-worker]
     strategy:
@@ -178,7 +178,10 @@ jobs:
           name: AetherShell-Release-${{ matrix.platform }}
           path: release/*.zip
 
-  # THIS IS THE CD PART
+  # Creates a draft release for the tag with every file attached. Releases in
+  # this repository are immutable: once published, no file can be added, so
+  # the files must be in place first. A maintainer adds the release notes and
+  # publishes the draft.
   deploy-release:
     needs: [build-nds, build-hub, package]
     if: startsWith(github.ref, 'refs/tags/v')
@@ -202,9 +205,10 @@ jobs:
           pattern: AetherShell-Release-*
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Create the draft release
         uses: softprops/action-gh-release@v3
         with:
+          draft: true
           files: |
             *.nds
             hub.jar
