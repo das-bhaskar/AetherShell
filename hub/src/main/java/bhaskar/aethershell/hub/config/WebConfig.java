@@ -15,8 +15,6 @@ public class WebConfig implements WebMvcConfigurer {
         String userDir = System.getProperty("user.dir");
         String finalPath = "file:" + userDir + "/static/";
 
-        System.out.println("SERVERSIDE CHECK: Serving images from: " + finalPath);
-
         registry.addResourceHandler("/output/**")
                 .addResourceLocations(finalPath + "output/")
                 .setCachePeriod(0);
