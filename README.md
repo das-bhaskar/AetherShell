@@ -2,7 +2,7 @@
 
 **Draw on your Nintendo DSi. Watch it come alive in AR on your iPhone.**
 
-The first ever bridge between the Nintendo DSi and Augmented Reality.
+An open-source bridge between the Nintendo DSi and augmented reality.
 
 | [ ![Hackaday Featured](https://img.shields.io/badge/Featured%20on-Hackaday-yellow?style=for-the-badge&logo=hackaday&logoColor=white) ](https://hackaday.com/2026/01/25/augmented-reality-project-utilizes-the-ancient-nintendo-dsi/) |
 | :--- |
@@ -15,7 +15,7 @@ The first ever bridge between the Nintendo DSi and Augmented Reality.
 </p>
 
 AetherShell is an open-source platform that brings your Nintendo DSi sketches to life over the internet. 
-By connecting 20-year-old handheld hardware to a modern app, your drawings are interpreted, animated, made to dance & projected into your physical space using AR.
+You draw frames on a handheld console from 2008, a hub on your computer turns them into an animation, and the iPhone app plays it in your physical space using AR.
 
 [![AetherShell Demo](https://img.youtube.com/vi/I389PbAJmVE/0.jpg)](https://www.youtube.com/watch?v=I389PbAJmVE)
 
@@ -37,7 +37,7 @@ The release page has a step-by-step setup guide. To run AetherShell from source 
 ---
 
 ## Features
-* **Zero-Lag Sketching:** Draw naturally on your DSi touch screen.
+* **Touch Screen Sketching:** Draw an animation frame by frame with the DSi stylus.
 * **AR Integration:** View your creations through the official [iOS Companion App](https://apps.apple.com/app/aethershell/id6757910723).
 * **Runs Anywhere:** Ready-to-run downloads for macOS, Windows and Linux, or one launcher that sets up and starts everything from a clone.
 * **Free to Run:** Free ngrok and Cloudflare tunnels; AI descriptions with Gemini are optional.
@@ -64,8 +64,8 @@ Note: As the project maintainer, I manually review and approve all merges into t
 **Current Roadmap:**
 - [x] Windows and Linux support (run from source)
 - [x] Windows and Linux standalone downloads
-- [ ] Android Companion APP
-- [ ] Infrastructure for AI implementation is already set up, refer dev logs.
+- [ ] Android companion app
+- [x] AI descriptions of drawings with Gemini (optional)
 
 ---
 
