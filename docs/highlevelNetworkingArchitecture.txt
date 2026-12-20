@@ -1,3 +1,6 @@
+ Historical diagram from January 2026. The database shown here was never built.
+ For how AetherShell works today, see ARCHITECTURE.md.
+
  ╔════════════════════════════════════════════════════════════════════════════════════════╗
  ║                                 AETHERSHELL SYSTEM BOUNDARY                            ║
  ╠════════════════════════════════════════════════════════════════════════════════════════╣
