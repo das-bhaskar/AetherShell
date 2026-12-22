@@ -10,15 +10,16 @@ Thank you for helping. This document explains how work is organised, how to buil
 
 ## Finding work
 
-Work is tracked in GitHub issues that the maintainer opens, organised as:
+The maintainer opens the issues that are ready to work on. Each one says what to change, how to test it and when it is done.
 
-- **EPIC**: a large area of work, titled `[EPIC n] NAME`, with a checklist of its tasks.
-- **USER STORY**: a user-facing outcome within an epic, titled `[US n.n] ...`.
-- **TASK**: one concrete change, titled `[TASK n.n] ...`, with a technical description, implementation details, a definition of success and any critical constraints.
+- `good first issue`: small and self-contained, a good place to start.
+- `help wanted`: larger changes where help is welcome.
+- An area label shows which part an issue is about: `hub`, `worker`, `ds`, `ios`, `docs` or `ci`.
+- `needs hardware`: the change has to be checked on a real DSi or 3DS. If you don't have one, say so in your pull request, and the maintainer will test it.
 
-Issues labelled `good first issue` are small and self-contained. Comment on an issue before starting larger work, so that effort is not duplicated.
+To claim an issue, comment on it. If there is no pull request after 2 weeks, it opens up again for someone else.
 
-To report a bug, open an issue with the bug report form. For a new feature, start a discussion in the [Ideas](https://github.com/das-bhaskar/AetherShell/discussions/categories/ideas) category first. Only work agreed in an issue will be merged, so please wait for that before building anything large.
+To report a bug, open an issue with the bug report form. For a new feature, start a discussion in the [Ideas](https://github.com/das-bhaskar/AetherShell/discussions/categories/ideas) category first, and ask questions in [Discussions](https://github.com/das-bhaskar/AetherShell/discussions). Only work agreed in an issue will be merged, so please wait for that before building anything large.
 
 ## Building and testing each part
 
@@ -26,7 +27,7 @@ To report a bug, open an issue with the bug report form. For a new feature, star
 |---|---|---|
 | DS app | `make` in the repository root | On a DSi. Emulators do not provide the Wi-Fi the app needs. |
 | Hub | `cd hub && ./mvnw -B package -DskipTests` | `cd hub && ./mvnw -B test`, then a full session with the launcher |
-| Worker | Installed and started by the launcher | `cd hub && venv/bin/python -m unittest discover -s tests`, then a full session; the result JSON and PNGs in `hub/static/output/` |
+| Worker | Installed and started by the launcher | `cd hub && venv/bin/python -m unittest discover -s tests` (on Windows, `venv\Scripts\python`), then a full session; the result JSON and PNGs in `hub/static/output/` |
 | iOS app | Xcode, `iAetherShell/iAetherShell.xcodeproj` | On an iPhone or iPad; the AR view needs a camera |
 | Packaged worker | `cd hub && venv/bin/python -m pip install -r requirements-build.txt && venv/bin/python -m PyInstaller --clean --noconfirm vision_engine.spec` | `python .github/release/check_worker.py hub/dist/vision_engine` (it needs port 5001 free) |
 | Launchers | Nothing to build | `python .github/launcher-test/smoke.py`, or `--release <folder>` for an extracted release folder |
