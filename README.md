@@ -34,6 +34,17 @@ AetherShell v2 is out for macOS, Windows and Linux.
 
 The release page has a step-by-step setup guide. To run AetherShell from source instead, follow [BUILD.md](BUILD.md). It costs nothing to run: the tunnels use free plans, and the Gemini API key is optional.
 
+### What's new in v2
+* **Downloads for macOS, Windows and Linux**, with the vision engine built in, so Python is no longer needed. One launcher also sets everything up from a clone.
+* **Home Wi-Fi works:** the DSi joins 2.4 GHz networks protected with WPA2, so an open hotspot is no longer needed.
+* **A key protects your hub**, so only your own DSi and iPhone can use it.
+* **Type the address on the DSi** with the on-screen keyboard, instead of editing a file on the SD card.
+* **Scan once:** the iPhone app reads the hub's address and key from one QR code and remembers the key.
+* **AI labels for about 100 common drawings and written numbers** (optional).
+* **Better AR:** drawings stand upright with their real proportions, on a table or in mid-air.
+
+The DS app, the hub and the iOS app changed together: v2 needs the DS app from the same release and version 2.0 or newer of the iOS app.
+
 ---
 
 ## Features
