@@ -10,13 +10,15 @@ Thank you for helping. This document explains how work is organised, how to buil
 
 ## Finding work
 
-Work is tracked in GitHub issues, organised as:
+Work is tracked in GitHub issues that the maintainer opens, organised as:
 
 - **EPIC**: a large area of work, titled `[EPIC n] NAME`, with a checklist of its tasks.
 - **USER STORY**: a user-facing outcome within an epic, titled `[US n.n] ...`.
 - **TASK**: one concrete change, titled `[TASK n.n] ...`, with a technical description, implementation details, a definition of success and any critical constraints.
 
 Issues labelled `good first issue` are small and self-contained. Comment on an issue before starting larger work, so that effort is not duplicated.
+
+To report a bug, open an issue with the bug report form. For a new feature, start a discussion in the [Ideas](https://github.com/das-bhaskar/AetherShell/discussions/categories/ideas) category first. Only work agreed in an issue will be merged, so please wait for that before building anything large.
 
 ## Building and testing each part
 
