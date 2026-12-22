@@ -1,8 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Suggest a feature or idea
+    url: https://github.com/das-bhaskar/AetherShell/discussions/categories/ideas
+    about: New features start as a discussion in the Ideas category.
+  - name: Ask a question
+    url: https://github.com/das-bhaskar/AetherShell/discussions
+    about: Ask questions in GitHub Discussions.
   - name: Report a security vulnerability
     url: https://github.com/das-bhaskar/AetherShell/security/advisories/new
     about: Report security problems privately, as described in SECURITY.md.
-  - name: Ask a question
-    url: https://github.com/das-bhaskar/AetherShell/discussions
-    about: Questions and ideas belong in GitHub Discussions.
