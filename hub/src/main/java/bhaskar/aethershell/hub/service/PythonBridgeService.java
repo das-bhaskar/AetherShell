@@ -1,5 +1,7 @@
 package bhaskar.aethershell.hub.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -19,6 +21,8 @@ import java.util.Map;
 /** Sends a session's frames to the Python vision worker and returns its result. */
 @Service
 public class PythonBridgeService {
+
+    private static final Logger log = LoggerFactory.getLogger(PythonBridgeService.class);
 
     static final String WORKER_URL = "http://localhost:5001/process_vram";
 
@@ -90,7 +94,7 @@ public class PythonBridgeService {
     }
 
     private static WorkerException failure(WorkerException.Reason reason, String message, Exception cause) {
-        System.out.println("Python Bridge Error: " + message + (cause != null ? " - " + cause.getMessage() : ""));
+        log.error(message, cause);
         return new WorkerException(reason, message, cause);
     }
 
