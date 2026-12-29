@@ -5,6 +5,8 @@ import bhaskar.aethershell.hub.service.PythonBridgeService;
 import bhaskar.aethershell.hub.service.SessionStore;
 import bhaskar.aethershell.hub.service.WorkerException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +23,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/session")
 public class DsController {
+
+    private static final Logger log = LoggerFactory.getLogger(DsController.class);
 
     private final PythonBridgeService pythonBridge;
     private final SessionStore sessions;
@@ -41,7 +45,7 @@ public class DsController {
     public String startSession() {
         clearOutputFolder();
         String id = sessions.startSession();
-        System.out.println("\n[SESSION] New: " + id);
+        log.info("New session: {}", id);
         return id;
     }
 
@@ -156,7 +160,7 @@ public class DsController {
                 for (File f : files) if (f.getName().endsWith(".png")) f.delete();
             }
         } catch (Exception e) {
-            System.err.println("Clear Folder Error: " + e.getMessage());
+            log.warn("Could not clear the output folder", e);
         }
     }
 }
