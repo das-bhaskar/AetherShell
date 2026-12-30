@@ -1,7 +1,7 @@
 # Direct dependencies of the Python worker (app.py, renderer.py, analyzer.py).
 # pip resolves their own dependencies. Upper bounds keep each package on the
 # major version this code has been tested with.
-Flask>=3.1,<4
+Flask>=3.1.3,<4
 Pillow>=12.1,<13
 python-dotenv>=1.2,<2
 google-genai>=1.58,<2
