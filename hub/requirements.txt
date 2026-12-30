@@ -3,5 +3,5 @@
 # major version this code has been tested with.
 Flask>=3.1,<4
 Pillow>=12.1,<13
-python-dotenv>=1.2,<2
+python-dotenv>=1.2.5,<2
 google-genai>=1.58,<2
