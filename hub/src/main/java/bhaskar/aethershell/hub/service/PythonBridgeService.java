@@ -96,7 +96,6 @@ public class PythonBridgeService {
     private static WorkerException failure(WorkerException.Reason reason, String message, Exception cause) {
         if (reason == WorkerException.Reason.UNREACHABLE || reason == WorkerException.Reason.TIMEOUT) {
             log.error(cause == null ? message : message + " (" + cause.getMessage() + ")");
-            log.debug(message, cause);
         } else {
             log.error(message, cause);
         }
