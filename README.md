@@ -60,7 +60,9 @@ The DS app, the hub and the iOS app changed together: v2 needs the DS app from t
 ## For Developers and Contributors
 I am looking for contributors to help expand the AetherShell ecosystem.
 
-**How to contribute:** read [CONTRIBUTING.md](CONTRIBUTING.md), then fork the repository, create a branch, and open a **Pull Request** for review.
+**Where to start:** pick an issue labelled [good first issue](https://github.com/das-bhaskar/AetherShell/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [help wanted](https://github.com/das-bhaskar/AetherShell/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22), and comment on it to claim it.
+
+**How to contribute:** read [CONTRIBUTING.md](CONTRIBUTING.md), then fork the repository, create a branch, and open a **Pull Request** for review. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Note: As the project maintainer, I manually review and approve all merges into the main branch to ensure system stability.
 
@@ -76,6 +78,8 @@ Note: As the project maintainer, I manually review and approve all merges into t
 Have questions or want to share feedback? Please connect:
 * [**GitHub Discussions**](https://github.com/das-bhaskar/aethershell/discussions) - Ask questions and share ideas.
 * [**Issues**](https://github.com/das-bhaskar/aethershell/issues) - Report bugs. Feature ideas start in Discussions.
+
+To hear about new versions, click **Watch** at the top of the repository, then **Custom**, and tick **Releases**.
 
 ---
 

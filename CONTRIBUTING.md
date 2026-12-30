@@ -7,6 +7,7 @@ Thank you for helping. This document explains how work is organised, how to buil
 - Read [ARCHITECTURE.md](ARCHITECTURE.md). The transport design (an unencrypted ngrok tunnel for the DS, a cloudflared tunnel for the iPhone) is settled; changes must work within it.
 - Set up a working copy with [BUILD.md](BUILD.md).
 - To report a security problem, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Finding work
 
@@ -48,6 +49,7 @@ The DS build is reproducible. A change that is not meant to change the ROM shoul
 
 - Keep each pull request to one concern.
 - Describe the problem it solves, what changed, and how it was tested. The pull request template lists what to include.
+- On your first contribution, CI starts only after the maintainer approves it, so the checks may wait for a while.
 - CI must pass. `build-hub` and `build-nds` are required; the `launchers` job runs the launchers on Linux, macOS and Windows, `build-worker` runs the worker tests and packages the worker on each of them, and `package` builds and tests each platform's release folder.
 - Changes to the DS app or the iOS app must say whether they were tested on hardware.
 - The maintainer reviews and merges every pull request into `main`.
