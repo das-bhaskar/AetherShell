@@ -3,6 +3,9 @@ package bhaskar.aethershell.hub.service;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 
 import java.io.IOException;
@@ -19,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Runs the bridge against a stand-in worker on a free local port. */
+@ExtendWith(OutputCaptureExtension.class)
 class PythonBridgeServiceTest {
 
     private static final Duration SHORT_READ_TIMEOUT = Duration.ofSeconds(1);
@@ -74,7 +78,7 @@ class PythonBridgeServiceTest {
     }
 
     @Test
-    void aWorkerThatIsNotRunningIsUnreachable() throws Exception {
+    void aWorkerThatIsNotRunningIsUnreachable(CapturedOutput output) throws Exception {
         int closedPort;
         try (ServerSocket s = new ServerSocket(0)) {
             closedPort = s.getLocalPort();
@@ -84,6 +88,8 @@ class PythonBridgeServiceTest {
         assertThatThrownBy(() -> bridge.callPythonWorker("abcd1234", List.of("1,1;")))
                 .isInstanceOfSatisfying(WorkerException.class,
                         e -> assertThat(e.reason()).isEqualTo(WorkerException.Reason.UNREACHABLE));
+        assertThat(output.getOut()).contains("The vision worker is not running");
+        assertThat(output.getOut()).doesNotContain("\n\tat ");
     }
 
     @Test
