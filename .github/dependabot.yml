@@ -24,6 +24,9 @@ updates:
     directory: "/hub"
     schedule:
       interval: "weekly"
+    # The requirements files already allow every minor and patch release
+    # below the next major version, so only change them for a new major.
+    versioning-strategy: "increase-if-necessary"
     groups:
       pip-minor-and-patch:
         update-types:
