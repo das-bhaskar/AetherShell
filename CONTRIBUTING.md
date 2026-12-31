@@ -33,6 +33,8 @@ To report a bug, open an issue with the bug report form. For a new feature, star
 | Packaged worker | `cd hub && venv/bin/python -m pip install -r requirements-build.txt && venv/bin/python -m PyInstaller --clean --noconfirm vision_engine.spec` | `python .github/release/check_worker.py hub/dist/vision_engine` (it needs port 5001 free) |
 | Launchers | Nothing to build | `python .github/launcher-test/smoke.py`, or `--release <folder>` for an extracted release folder |
 
+No DSi? `python tools/fake_dsi.py` sends a drawing session to a running hub the way the DS app does: the same requests, frame format and time limits. With the hub started by the launcher from this checkout, it needs no options. For a hub started from a release folder, pass its key with `--key`; `--help` lists the other options, such as another address or your own frames. It needs only Python.
+
 The hub tests never open tunnels: `hub/src/test/resources/config/application.properties` sets `aethershell.tunnels.enabled=false` for every test, including `AetherShellHubApplicationTests`, which starts the full application. The worker tests never call Gemini.
 
 The launcher smoke test replaces ngrok and cloudflared with stand-in programs, so it opens no tunnels. It needs ports 8080, 8443 and 5001 to be free.
