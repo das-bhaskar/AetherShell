@@ -14,6 +14,11 @@ updates:
     directory: "/hub"
     schedule:
       interval: "weekly"
+    ignore:
+      # A new major version of Spring Boot needs a planned migration, so
+      # Dependabot only proposes minor and patch releases of it.
+      - dependency-name: "org.springframework.boot:spring-boot-starter-parent"
+        update-types: ["version-update:semver-major"]
     groups:
       maven-minor-and-patch:
         update-types:
